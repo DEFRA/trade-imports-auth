@@ -35,7 +35,7 @@ services:
   trade-imports-auth:
     build: ./
     ports:
-      - '8085:8085'
+      - '8092:8092'
       - '5006:5005' # Java debug port
     depends_on:
       floci:
@@ -45,7 +45,7 @@ services:
     env_file:
       - 'compose/aws.env'
     environment:
-      PORT: 8085
+      PORT: 8092
 
       MONGO_URI: mongodb://mongodb:27017
 

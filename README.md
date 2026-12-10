@@ -1,4 +1,11 @@
-CDP Java Spring Boot backend template.
+# trade-imports-auth
+
+The INS auth service. In the INS auth design it is the only OpenID Connect
+client of IDM (Defra Customer Identity): it begins and completes each sign-in
+for the INS front door, `trade-imports-ins-frontend`, and keeps the session.
+It listens on port 8092.
+
+Built from the CDP Java Spring Boot backend template.
 
 * [Install MongoDB](#install-mongodb)
 * [Inspect MongoDB](#inspect-mongodb)

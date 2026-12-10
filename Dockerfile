@@ -47,11 +47,11 @@ COPY --from=build /build/target/*.jar app.jar
 USER nobody
 
 # Default port (configurable via PORT env var)
-EXPOSE 8085
+EXPOSE 8092
 
 # Health check (for local docker run)
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-  CMD curl -f http://localhost:8085/health || exit 1
+  CMD curl -f http://localhost:${PORT:-8092}/health || exit 1
 
 # Start application
 ENTRYPOINT ["java", "-jar", "app.jar"]
@@ -66,7 +66,7 @@ FROM amazoncorretto:25-alpine AS production
 WORKDIR /app
 
 # CDP PLATFORM REQUIREMENTS:
-# - curl: Required for ECS healthcheck (curl -f http://localhost:8085/health || exit 1)
+# - curl: Required for ECS healthcheck (curl -f http://localhost:8092/health || exit 1)
 # - shell: Required for CMD-SHELL healthcheck (/bin/sh -c)
 RUN apk add --no-cache curl
 
@@ -76,17 +76,17 @@ COPY --from=build /build/target/*.jar app.jar
 # Non-root user (CDP security requirement)
 USER nobody
 
-# Port 8085 (CDP platform standard)
-EXPOSE 8085
+# Port 8092
+EXPOSE 8092
 
 # Health check configuration
 # Note: ECS configures this at platform level, but including for local testing
-# ECS uses: ["CMD-SHELL", "curl -f http://localhost:8085/health || exit 1"]
+# ECS uses: ["CMD-SHELL", "curl -f http://localhost:8092/health || exit 1"]
 # - Interval: 30 seconds
 # - Timeout: 5 seconds
 # - Retries: 3 (max 95 seconds before restart)
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-  CMD curl -f http://localhost:8085/health || exit 1
+  CMD curl -f http://localhost:${PORT:-8092}/health || exit 1
 
 # ENTRYPOINT with no parameters (CDP requirement)
 # ECS doesn't support runtime arguments
