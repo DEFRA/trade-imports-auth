@@ -1,0 +1,243 @@
+openapi: 3.0.3
+info:
+  title: INS auth service (trade-imports-auth)
+  version: 0.1.0
+  description: |
+    The INS auth service's API, as the INS front door calls it to sign a user in.
+
+    The auth service is the only OpenID Connect client of IDM (Defra Customer
+    Identity). The front door never talks to IDM: it begins a sign-in here, sends
+    the browser to the authorize URL this answers with, and completes the sign-in
+    here when IDM sends the browser back.
+
+    **Wire conventions:** camelCase JSON properties; RFC 9457
+    `application/problem+json` errors with camelCase `traceId`, a `code` naming the
+    refusal, and, on a 400, an `errors` map keyed by wire field name.
+
+    **Callers:** only INS services. Each call is meant to carry a CDP service token
+    in `Authorization`; this version does not check it.
+
+    **Secrets on the wire:** the binding value and the sealed session value are
+    secrets. The auth service never logs them, nor `code` or `state`; it logs
+    a hash of `state` where it needs to name a sign-in.
+
+    **Round trip:** a begun sign-in can be completed once, within 10 minutes of
+    beginning. Completing it uses it up, whether or not the completion succeeds.
+servers:
+  - url: http://localhost:8092
+    description: Local dev
+tags:
+  - name: sign-ins
+    description: Signing a user in through IDM
+paths:
+  /sign-ins:
+    post:
+      tags:
+        - sign-ins
+      summary: Begin a sign-in
+      description: |
+        Creates the state, nonce, PKCE code verifier and binding value, and keeps
+        the sign-in round trip for 10 minutes, with the return path. Answers with
+        IDM's authorize URL, on the origin the browser can reach, and the binding
+        value, which the front door sets in the binding cookie.
+
+        The authorize URL asks for `openid offline_access` and
+        `response_mode=query`, carries the S256 PKCE challenge, and, when the
+        request names one, the `relationshipId` IDM pre-selects. With
+        `forceReselection` true it carries `forceReselection=true`.
+      operationId: begin-sign-in
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BeginSignInRequest"
+      responses:
+        "201":
+          description: Sign-in begun
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BeginSignInResponse"
+        "400":
+          description: The return path is not a path, or the body is malformed
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /sign-ins/completions:
+    post:
+      tags:
+        - sign-ins
+      summary: Complete a sign-in
+      description: |
+        Uses up the round trip `state` names, in one step. Then checks the binding
+        value, exchanges the code with IDM, validates the ID token (signature,
+        issuer, audience, expiry and nonce), and keeps the roles with status 3
+        (Complete, approved) at the token's `currentRelationshipId`. Creates the
+        session record and answers with the sealed session value, which the front
+        door sets in the session cookie, and the return path.
+
+        Refusals, each a problem with its `code`:
+
+        - **404 `sign-in-unknown`:** no round trip matches `state`. It expired, or
+          was already used. Nothing else is checked.
+        - **422 `sign-in-refused`:** the binding value is missing or different, or
+          IDM sent an error instead of a code. The round trip is used up.
+        - **422 `access-refused`:** the user has no role with status 3 at the
+          organisation they signed in for. The round trip is used up and the
+          tokens discarded.
+        - **422 `sign-in-inconsistent`:** the token's `currentRelationshipId` is
+          not one of its `relationships`. The round trip is used up and the tokens
+          discarded.
+
+        No refusal creates a session record.
+      operationId: complete-sign-in
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CompleteSignInRequest"
+      responses:
+        "201":
+          description: Signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CompleteSignInResponse"
+        "400":
+          description: The body names neither a code nor an error, or names both, or is malformed
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          description: "`sign-in-unknown`"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          description: "`sign-in-refused`, `access-refused` or `sign-in-inconsistent`"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+components:
+  schemas:
+    BeginSignInRequest:
+      type: object
+      required:
+        - returnPath
+      properties:
+        returnPath:
+          type: string
+          description: |
+            The INS path to send the user to once signed in, with its query. It
+            starts with a single `/`. The front door has already checked it is an
+            INS path outside `/auth/`.
+          minLength: 1
+          maxLength: 2048
+          example: /gbn-ag/notifications/123
+        relationshipId:
+          type: string
+          description: |
+            A relationship for IDM to pre-select. Sent only when the front door
+            already knows one.
+          maxLength: 64
+          example: 0000000c-0000-4000-8000-000000000011
+        forceReselection:
+          type: boolean
+          description: |
+            True to have IDM show its organisation picker again, so the user can
+            choose another organisation. The front door sends it from the page
+            that refuses access at an organisation with no approved role.
+          default: false
+    BeginSignInResponse:
+      type: object
+      required:
+        - authorizeUrl
+        - bindingValue
+      properties:
+        authorizeUrl:
+          type: string
+          format: uri
+          description: IDM's authorize URL, on the origin the browser can reach.
+        bindingValue:
+          type: string
+          description: |
+            Ties the callback to the browser that began the sign-in. The front door
+            sets it in the binding cookie and sends it back when completing.
+    CompleteSignInRequest:
+      type: object
+      required:
+        - state
+      description: Exactly one of `code` and `error`.
+      properties:
+        state:
+          type: string
+          description: The `state` IDM sent back on the callback.
+          maxLength: 256
+        code:
+          type: string
+          description: The authorization code IDM sent back on the callback.
+          maxLength: 4096
+        error:
+          type: string
+          description: The `error` IDM sent back on the callback instead of a code.
+          maxLength: 256
+        errorDescription:
+          type: string
+          description: The `error_description` IDM sent with `error`, if any.
+          maxLength: 1024
+        bindingValue:
+          type: string
+          description: The binding cookie's value. Missing when the browser holds no binding cookie.
+          maxLength: 256
+    CompleteSignInResponse:
+      type: object
+      required:
+        - sealedSessionValue
+        - returnPath
+      properties:
+        sealedSessionValue:
+          type: string
+          description: The session key, sealed. The front door sets it in the session cookie unchanged.
+        returnPath:
+          type: string
+          description: The return path the sign-in began with.
+          example: /gbn-ag/notifications/123
+    Problem:
+      type: object
+      required:
+        - type
+        - title
+        - status
+        - traceId
+      properties:
+        type:
+          type: string
+          format: uri-reference
+          example: about:blank
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        code:
+          type: string
+          description: The refusal, for the front door to act on.
+          enum:
+            - sign-in-unknown
+            - sign-in-refused
+            - access-refused
+            - sign-in-inconsistent
+        traceId:
+          type: string
+        errors:
+          type: object
+          description: On a 400, a message for each field at fault, keyed by wire field name.
+          additionalProperties:
+            type: string

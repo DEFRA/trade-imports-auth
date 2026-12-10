@@ -110,6 +110,11 @@ The other IDM settings default to the workspace stack's IDM stub on
   refuses with `404 sign-in-unknown`, or `422 sign-in-refused`,
   `access-refused` or `sign-in-inconsistent`.
 
+[`docs/openapi/api-contract.locked.yaml`](docs/openapi/api-contract.locked.yaml)
+describes the API, and is the contract the INS front door builds to.
+`ApiContractIT` checks the service's paths, operation ids and property names
+against it, so a change to the API changes that file in the same pull request.
+
 ### SonarCloud
 
 Example SonarCloud configuration are available in the GitHub Action workflows.

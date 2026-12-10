@@ -1,5 +1,6 @@
 package uk.gov.defra.trade.imports.auth.signin;
 
+import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -19,12 +20,14 @@ public class SignInController {
 
   @PostMapping
   @ResponseStatus(HttpStatus.CREATED)
+  @Operation(operationId = "begin-sign-in", summary = "Begin a sign-in")
   public BeginSignInResponse begin(@Valid @RequestBody BeginSignInRequest request) {
     return signInService.begin(request);
   }
 
   @PostMapping("/completions")
   @ResponseStatus(HttpStatus.CREATED)
+  @Operation(operationId = "complete-sign-in", summary = "Complete a sign-in")
   public CompleteSignInResponse complete(@Valid @RequestBody CompleteSignInRequest request) {
     return signInService.complete(request);
   }

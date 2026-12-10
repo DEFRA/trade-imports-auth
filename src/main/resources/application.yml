@@ -121,3 +121,9 @@ info:
     name: ${spring.application.name}
     version: ${cdp.service-version}
     environment: ${ENVIRONMENT:local}
+
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false

@@ -94,3 +94,7 @@ info:
     name: ${spring.application.name}
     version: ${cdp.service-version}
     environment: ${cdp.environment}
+
+springdoc:
+  api-docs:
+    enabled: true
