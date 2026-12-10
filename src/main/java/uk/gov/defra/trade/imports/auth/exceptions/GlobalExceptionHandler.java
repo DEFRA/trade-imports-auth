@@ -4,6 +4,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.slf4j.MDC;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -56,6 +57,29 @@ public class GlobalExceptionHandler {
       errors.put(error.getField(), error.getDefaultMessage());
     }
     problemDetail.setProperty("errors", errors);
+
+    return problemDetail;
+  }
+
+  /**
+   * Handle a request body that is not readable JSON (400 Bad Request).
+   */
+  @ExceptionHandler(HttpMessageNotReadableException.class)
+  public ProblemDetail handleUnreadableBody(HttpMessageNotReadableException ex) {
+    String traceId = MDC.get(MDC_TRACE_ID);
+    log.warn("Unreadable request body (trace: {})", traceId, ex);
+
+    ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(
+        HttpStatus.BAD_REQUEST,
+        "The request body is not readable JSON"
+    );
+
+    problemDetail.setType(URI.create("https://api.cdp.defra.cloud/problems/validation-error"));
+    problemDetail.setTitle("Validation Error");
+
+    if (traceId != null) {
+      problemDetail.setProperty("traceId", traceId);
+    }
 
     return problemDetail;
   }

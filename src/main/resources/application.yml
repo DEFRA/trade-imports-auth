@@ -23,6 +23,19 @@ spring:
     timeout-per-shutdown-phase: 30s
 
 
+# IDM, as an OpenID Connect provider. The defaults are the workspace stack's IDM stub.
+idm:
+  discovery-url: ${IDM_DISCOVERY_URL:http://localhost:3200/b2c_1a_signupsignin/.well-known/openid-configuration}
+  # Set where this service reaches IDM on another host than the browser does.
+  browser-facing-origin: ${IDM_BROWSER_FACING_ORIGIN:}
+  client-id: ${IDM_CLIENT_ID:trade-imports-auth}
+  service-id: ${IDM_SERVICE_ID:b6f7b9be-4b3e-4b1a-9c3a-111111111111}
+  policy: ${IDM_POLICY:b2c_1a_signupsignin}
+  redirect-url: ${IDM_REDIRECT_URL:http://localhost:3004/auth/next/callback}
+
+sign-in:
+  round-trip-lifetime: ${SIGN_IN_ROUND_TRIP_LIFETIME:PT10M}
+
 # CDP platform configuration
 cdp:
   certificate: ${TRUSTSTORE_CDP_ROOT_CA:}

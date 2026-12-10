@@ -22,6 +22,16 @@ spring:
   lifecycle:
     timeout-per-shutdown-phase: 30s
 
+idm:
+  browser-facing-origin: http://idm.browser.test
+  client-id: trade-imports-auth-test
+  service-id: service-1
+  policy: b2c_1a_signupsignin
+  redirect-url: http://localhost:3004/auth/next/callback
+
+sign-in:
+  round-trip-lifetime: PT10M
+
 # CDP platform configuration
 cdp:
   environment: ${ENVIRONMENT:local}

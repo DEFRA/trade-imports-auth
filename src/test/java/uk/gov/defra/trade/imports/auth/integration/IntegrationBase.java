@@ -29,6 +29,8 @@ abstract class IntegrationBase {
 
   private static final Logger LOGGER = LoggerFactory.getLogger(IntegrationBase.class);
   static final List<String> SERVICES_TO_MOCK = List.of();
+  static final String IDM_DISCOVERY_PATH =
+      "/b2c_1a_signupsignin/.well-known/openid-configuration";
 
   @LocalServerPort
   int port;
@@ -59,6 +61,8 @@ abstract class IntegrationBase {
         service -> registry.add("%s.url".formatted(service),
             () -> "%s/%s/".formatted(MOCK_SERVER_CONTAINER.getEndpoint(), service)));
 
+    registry.add("idm.discovery-url",
+        () -> MOCK_SERVER_CONTAINER.getEndpoint() + IDM_DISCOVERY_PATH);
     registry.add("spring.data.mongodb.uri", MONGO_CONTAINER::getReplicaSetUrl);
     registry.add("spring.data.mongodb.ssl.enabled", () -> "false");
   }
