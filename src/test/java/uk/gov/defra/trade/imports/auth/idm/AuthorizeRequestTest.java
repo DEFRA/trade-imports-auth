@@ -20,6 +20,7 @@ class AuthorizeRequestTest {
         URI.create("http://host.docker.internal:3200/discovery"),
         browserFacingOrigin,
         "client-1",
+        "client-secret-1",
         "service-1",
         "b2c_1a_signupsignin",
         URI.create("http://localhost:3004/auth/next/callback"));

@@ -90,8 +90,25 @@ mvn clean verify
 Run the application:
 
 ```bash
+IDM_CLIENT_SECRET=<its client secret at IDM> \
+SESSION_SEALING_KEY=$(openssl rand -base64 32) \
 mvn spring-boot:run
 ```
+
+It does not start without `IDM_CLIENT_SECRET` and `SESSION_SEALING_KEY`, a
+32-byte AES key in Base64 that seals each session key for the session cookie.
+The other IDM settings default to the workspace stack's IDM stub on
+`localhost:3200`; `application.yml` lists them.
+
+### API
+
+- `POST /sign-ins` begins a sign-in: it keeps the round trip for 10 minutes and
+  answers with IDM's authorize URL and the binding value.
+- `POST /sign-ins/completions` completes it: it uses the round trip up, checks
+  the binding value, exchanges the code, validates the ID token and creates the
+  session with the user's approved roles at the organisation they chose. It
+  refuses with `404 sign-in-unknown`, or `422 sign-in-refused`,
+  `access-refused` or `sign-in-inconsistent`.
 
 ### SonarCloud
 

@@ -9,6 +9,7 @@ import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import uk.gov.defra.trade.imports.auth.signin.SignInRefusal;
 
 import java.net.URI;
 import java.util.HashMap;
@@ -57,6 +58,27 @@ public class GlobalExceptionHandler {
       errors.put(error.getField(), error.getDefaultMessage());
     }
     problemDetail.setProperty("errors", errors);
+
+    return problemDetail;
+  }
+
+  /**
+   * Handle a refused sign-in (404 or 422), with the refusal's code for the front door to act on.
+   * The refusal is logged where it is decided.
+   */
+  @ExceptionHandler(SignInRefusal.class)
+  public ProblemDetail handleSignInRefusal(SignInRefusal refusal) {
+    ProblemDetail problemDetail =
+        ProblemDetail.forStatusAndDetail(refusal.getStatus(), refusal.getMessage());
+    problemDetail.setType(
+        URI.create("https://api.cdp.defra.cloud/problems/" + refusal.getCode()));
+    problemDetail.setTitle("Sign-in not completed");
+    problemDetail.setProperty("code", refusal.getCode());
+
+    String traceId = MDC.get(MDC_TRACE_ID);
+    if (traceId != null) {
+      problemDetail.setProperty("traceId", traceId);
+    }
 
     return problemDetail;
   }

@@ -25,12 +25,20 @@ spring:
 idm:
   browser-facing-origin: http://idm.browser.test
   client-id: trade-imports-auth-test
+  client-secret: integration-test-client-secret
   service-id: service-1
   policy: b2c_1a_signupsignin
   redirect-url: http://localhost:3004/auth/next/callback
 
 sign-in:
   round-trip-lifetime: PT10M
+
+session:
+  absolute-lifetime: PT8H
+  deletion-delay: PT24H
+  # Base64 of "integration-test-sealing-key-32b"
+  sealing-key: aW50ZWdyYXRpb24tdGVzdC1zZWFsaW5nLWtleS0zMmI=
+  sealing-key-version: "1"
 
 # CDP platform configuration
 cdp:

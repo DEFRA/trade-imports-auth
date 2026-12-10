@@ -22,4 +22,10 @@ public class SignInController {
   public BeginSignInResponse begin(@Valid @RequestBody BeginSignInRequest request) {
     return signInService.begin(request);
   }
+
+  @PostMapping("/completions")
+  @ResponseStatus(HttpStatus.CREATED)
+  public CompleteSignInResponse complete(@Valid @RequestBody CompleteSignInRequest request) {
+    return signInService.complete(request);
+  }
 }

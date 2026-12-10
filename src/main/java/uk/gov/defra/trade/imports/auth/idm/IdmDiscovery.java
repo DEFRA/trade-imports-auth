@@ -14,8 +14,12 @@ public class IdmDiscovery {
   private final RestClient restClient;
   private final IdmProperties idm;
 
-  /** The discovery document's endpoints this service uses. */
-  public record Document(@JsonProperty("authorization_endpoint") URI authorizationEndpoint) {}
+  /** The discovery document's values this service uses. */
+  public record Document(
+      @JsonProperty("issuer") String issuer,
+      @JsonProperty("authorization_endpoint") URI authorizationEndpoint,
+      @JsonProperty("token_endpoint") URI tokenEndpoint,
+      @JsonProperty("jwks_uri") URI jwksUri) {}
 
   /**
    * Fetches IDM's discovery document from {@code idm.discovery-url}.

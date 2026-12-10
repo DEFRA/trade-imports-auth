@@ -29,12 +29,20 @@ idm:
   # Set where this service reaches IDM on another host than the browser does.
   browser-facing-origin: ${IDM_BROWSER_FACING_ORIGIN:}
   client-id: ${IDM_CLIENT_ID:trade-imports-auth}
+  client-secret: ${IDM_CLIENT_SECRET:}
   service-id: ${IDM_SERVICE_ID:b6f7b9be-4b3e-4b1a-9c3a-111111111111}
   policy: ${IDM_POLICY:b2c_1a_signupsignin}
   redirect-url: ${IDM_REDIRECT_URL:http://localhost:3004/auth/next/callback}
 
 sign-in:
   round-trip-lifetime: ${SIGN_IN_ROUND_TRIP_LIFETIME:PT10M}
+
+session:
+  absolute-lifetime: ${SESSION_ABSOLUTE_LIFETIME:PT8H}
+  deletion-delay: ${SESSION_DELETION_DELAY:PT24H}
+  # 32 bytes in Base64. No default: the service does not start without one.
+  sealing-key: ${SESSION_SEALING_KEY:}
+  sealing-key-version: ${SESSION_SEALING_KEY_VERSION:1}
 
 # CDP platform configuration
 cdp:
