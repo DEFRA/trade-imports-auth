@@ -9,6 +9,7 @@ import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import uk.gov.defra.trade.imports.auth.idm.IdmUnavailable;
 import uk.gov.defra.trade.imports.auth.signin.SignInRefusal;
 
 import java.net.URI;
@@ -74,6 +75,26 @@ public class GlobalExceptionHandler {
         URI.create("https://api.cdp.defra.cloud/problems/" + refusal.getCode()));
     problemDetail.setTitle("Sign-in not completed");
     problemDetail.setProperty("code", refusal.getCode());
+
+    String traceId = MDC.get(MDC_TRACE_ID);
+    if (traceId != null) {
+      problemDetail.setProperty("traceId", traceId);
+    }
+
+    return problemDetail;
+  }
+
+  /**
+   * Handle IDM being unreachable, failing, or serving what this service cannot use (502 Bad
+   * Gateway). It is logged where the sign-in it stops is known.
+   */
+  @ExceptionHandler(IdmUnavailable.class)
+  public ProblemDetail handleIdmUnavailable(IdmUnavailable ex) {
+    ProblemDetail problemDetail =
+        ProblemDetail.forStatusAndDetail(HttpStatus.BAD_GATEWAY, "IDM is unavailable");
+    problemDetail.setType(URI.create("https://api.cdp.defra.cloud/problems/idm-unavailable"));
+    problemDetail.setTitle("IDM unavailable");
+    problemDetail.setProperty("code", "idm-unavailable");
 
     String traceId = MDC.get(MDC_TRACE_ID);
     if (traceId != null) {

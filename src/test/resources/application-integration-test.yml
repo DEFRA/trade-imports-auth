@@ -29,6 +29,8 @@ idm:
   service-id: service-1
   policy: b2c_1a_signupsignin
   redirect-url: http://localhost:3004/auth/next/callback
+  # Fetched afresh for each sign-in, so each test serves its own.
+  metadata-cache-ttl: PT0S
 
 sign-in:
   round-trip-lifetime: PT10M

@@ -6,6 +6,7 @@ import static org.springframework.data.mongodb.core.query.Query.query;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Instant;
+import java.util.function.Supplier;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.mongodb.core.MongoTemplate;
@@ -15,6 +16,7 @@ import uk.gov.defra.trade.imports.auth.idm.IdToken;
 import uk.gov.defra.trade.imports.auth.idm.IdmDiscovery;
 import uk.gov.defra.trade.imports.auth.idm.IdmProperties;
 import uk.gov.defra.trade.imports.auth.idm.IdmRefusedSignIn;
+import uk.gov.defra.trade.imports.auth.idm.IdmUnavailable;
 import uk.gov.defra.trade.imports.auth.idm.IdmTokens;
 import uk.gov.defra.trade.imports.auth.session.Session;
 import uk.gov.defra.trade.imports.auth.session.SessionProperties;
@@ -44,9 +46,12 @@ public class SignInService {
    *
    * @param request the return path, and what IDM should pre-select or show
    * @return IDM's authorize URL and the binding value
+   * @throws IdmUnavailable when IDM's discovery document cannot be used; nothing is kept
    */
   public BeginSignInResponse begin(BeginSignInRequest request) {
     String state = RandomValues.newValue();
+    String signInRef = RandomValues.sha256Base64Url(state);
+    IdmDiscovery.Document discovery = fromIdm(signInRef, "begun", idmDiscovery::document);
     String nonce = RandomValues.newValue();
     String codeVerifier = RandomValues.newValue();
     String bindingValue = RandomValues.newValue();
@@ -69,12 +74,11 @@ public class SignInService {
             RandomValues.sha256Base64Url(codeVerifier),
             request.relationshipId(),
             request.forceReselection());
-    String authorizeUrl =
-        authorize.urlFor(idmDiscovery.document().authorizationEndpoint(), idm).toString();
+    String authorizeUrl = authorize.urlFor(discovery.authorizationEndpoint(), idm).toString();
 
     log.info(
         "Sign-in {} begun, relationship {}, forceReselection {}",
-        RandomValues.sha256Base64Url(state),
+        signInRef,
         request.relationshipId(),
         request.forceReselection());
     return new BeginSignInResponse(authorizeUrl, bindingValue);
@@ -86,6 +90,7 @@ public class SignInService {
    * @param request the callback's values and the binding cookie's value
    * @return the sealed session value and the return path
    * @throws SignInRefusal when the sign-in is unknown, refused, inconsistent or refused access
+   * @throws IdmUnavailable when IDM cannot be reached or fails; the round trip is used up
    */
   public CompleteSignInResponse complete(CompleteSignInRequest request) {
     String signInRef = RandomValues.sha256Base64Url(request.state());
@@ -141,11 +146,24 @@ public class SignInService {
 
   private IdToken exchangeCode(String signInRef, SignInRoundTrip roundTrip, String code) {
     try {
-      return idmTokens.exchange(
-          idmDiscovery.document(), code, roundTrip.codeVerifier(), roundTrip.nonce());
+      return fromIdm(
+          signInRef,
+          "completed",
+          () ->
+              idmTokens.exchange(
+                  idmDiscovery.document(), code, roundTrip.codeVerifier(), roundTrip.nonce()));
     } catch (IdmRefusedSignIn e) {
       log.warn("Sign-in {} refused: {}", signInRef, e.getMessage(), e);
       throw SignInRefusal.refused(e.getMessage());
+    }
+  }
+
+  private static <T> T fromIdm(String signInRef, String outcome, Supplier<T> call) {
+    try {
+      return call.get();
+    } catch (IdmUnavailable e) {
+      log.warn("Sign-in {} not {}: {}", signInRef, outcome, e.getMessage(), e);
+      throw e;
     }
   }
 

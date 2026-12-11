@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.net.URI;
 import java.net.URLDecoder;
+import java.time.Duration;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -23,7 +24,8 @@ class AuthorizeRequestTest {
         "client-secret-1",
         "service-1",
         "b2c_1a_signupsignin",
-        URI.create("http://localhost:3004/auth/next/callback"));
+        URI.create("http://localhost:3004/auth/next/callback"),
+        Duration.ofMinutes(5));
   }
 
   private static Map<String, String> queryOf(URI url) {

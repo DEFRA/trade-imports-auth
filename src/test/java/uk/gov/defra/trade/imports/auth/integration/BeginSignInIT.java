@@ -1,10 +1,9 @@
 package uk.gov.defra.trade.imports.auth.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockserver.model.HttpRequest.request;
-import static org.mockserver.model.HttpResponse.response;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -31,27 +30,28 @@ import uk.gov.defra.trade.imports.auth.signin.SignInRoundTripRepository;
 
 class BeginSignInIT extends IntegrationBase {
 
-  private static final String INTERNAL_AUTHORIZATION_ENDPOINT =
-      "http://idm.internal.test:3200/b2c_1a_signupsignin/oauth2/v2.0/authorize";
-
   @Autowired private SignInRoundTripRepository roundTrips;
   @Autowired private MongoTemplate mongoTemplate;
   @Autowired private ObjectMapper objectMapper;
 
+  private IdmStub idm;
+
   @BeforeEach
-  void startWithNoRoundTrips() {
+  void startWithNoRoundTripsAndIdmServingDiscovery() {
     roundTrips.deleteAll();
+    idm = new IdmStub(usingStub(), MOCK_SERVER_CONTAINER.getEndpoint());
+    idm.serveDiscoveryAndKeys();
   }
 
-  private void serveIdmDiscovery() {
-    usingStub()
-        .when(request().withMethod("GET").withPath(IDM_DISCOVERY_PATH))
-        .respond(
-            response()
-                .withStatusCode(200)
-                .withHeader("Content-Type", "application/json")
-                .withBody(
-                    "{\"authorization_endpoint\":\"" + INTERNAL_AUTHORIZATION_ENDPOINT + "\"}"));
+  private void expectIdmUnavailableAndNothingKept() throws Exception {
+    mockMvc
+        .perform(
+            post("/sign-ins").contentType(MediaType.APPLICATION_JSON).content("{\"returnPath\":\"/\"}"))
+        .andExpect(status().isBadGateway())
+        .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+        .andExpect(jsonPath("$.code").value("idm-unavailable"));
+
+    assertThat(roundTrips.count()).isZero();
   }
 
   private JsonNode begin(String body) throws Exception {
@@ -86,7 +86,6 @@ class BeginSignInIT extends IntegrationBase {
   @Test
   void begin_keepsTheRoundTripAndAnswersWithTheBrowserFacingAuthorizeUrlAndBindingValue()
       throws Exception {
-    serveIdmDiscovery();
 
     JsonNode begun = begin("{\"returnPath\":\"/gbn-ag/notifications/123?tab=documents\"}");
 
@@ -117,7 +116,6 @@ class BeginSignInIT extends IntegrationBase {
 
   @Test
   void begin_asksIdmToPreSelectTheRelationshipAndShowItsPickerAgain() throws Exception {
-    serveIdmDiscovery();
 
     JsonNode begun =
         begin(
@@ -130,7 +128,6 @@ class BeginSignInIT extends IntegrationBase {
 
   @Test
   void begin_givesEachSignInItsOwnStateAndBindingValue() throws Exception {
-    serveIdmDiscovery();
 
     JsonNode first = begin("{\"returnPath\":\"/\"}");
     JsonNode second = begin("{\"returnPath\":\"/\"}");
@@ -154,7 +151,6 @@ class BeginSignInIT extends IntegrationBase {
       })
   void begin_refusesABodyWithNoReturnPathOrABadOneWith400AndKeepsNothing(String body)
       throws Exception {
-    serveIdmDiscovery();
 
     mockMvc
         .perform(post("/sign-ins").contentType(MediaType.APPLICATION_JSON).content(body))
@@ -166,7 +162,6 @@ class BeginSignInIT extends IntegrationBase {
 
   @Test
   void begin_refusesAReturnPathLongerThan2048Characters() throws Exception {
-    serveIdmDiscovery();
     String returnPath = "/" + "a".repeat(2048);
 
     mockMvc
@@ -178,16 +173,28 @@ class BeginSignInIT extends IntegrationBase {
   }
 
   @Test
-  void begin_answers500WhenIdmsDiscoveryDocumentIsUnavailable() throws Exception {
-    usingStub()
-        .when(request().withMethod("GET").withPath(IDM_DISCOVERY_PATH))
-        .respond(response().withStatusCode(503));
+  void begin_answersIdmUnavailableAndKeepsNothingWhenIdmsDiscoveryDocumentFails() throws Exception {
+    idm.failDiscovery();
 
-    mockMvc
-        .perform(
-            post("/sign-ins").contentType(MediaType.APPLICATION_JSON).content("{\"returnPath\":\"/\"}"))
-        .andExpect(status().isInternalServerError())
-        .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON));
+    expectIdmUnavailableAndNothingKept();
+  }
+
+  @Test
+  void begin_answersIdmUnavailableAndKeepsNothingWhenIdmsDiscoveryDocumentIsEmpty()
+      throws Exception {
+    idm.serveDiscoveryBody("");
+
+    expectIdmUnavailableAndNothingKept();
+  }
+
+  @Test
+  void begin_answersIdmUnavailableAndKeepsNothingWhenIdmsDiscoveryDocumentHasNoIssuer()
+      throws Exception {
+    idm.serveDiscoveryBody(
+        "{\"authorization_endpoint\":\"http://idm.test/authorize\","
+            + "\"token_endpoint\":\"http://idm.test/token\",\"jwks_uri\":\"http://idm.test/keys\"}");
+
+    expectIdmUnavailableAndNothingKept();
   }
 
   @Test

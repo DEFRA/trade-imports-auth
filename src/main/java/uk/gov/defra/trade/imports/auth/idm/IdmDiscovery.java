@@ -2,17 +2,21 @@ package uk.gov.defra.trade.imports.auth.idm;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.net.URI;
+import java.time.Instant;
+import java.util.concurrent.atomic.AtomicReference;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
 
-/** IDM's OpenID Connect discovery document. */
+/** IDM's OpenID Connect discovery document, kept for {@code idm.metadata-cache-ttl}. */
 @Component
 @RequiredArgsConstructor
 public class IdmDiscovery {
 
   private final RestClient restClient;
   private final IdmProperties idm;
+  private final AtomicReference<Fetched<Document>> fetched = new AtomicReference<>();
 
   /** The discovery document's values this service uses. */
   public record Document(
@@ -22,12 +26,46 @@ public class IdmDiscovery {
       @JsonProperty("jwks_uri") URI jwksUri) {}
 
   /**
-   * Fetches IDM's discovery document from {@code idm.discovery-url}.
+   * Returns IDM's discovery document, fetching it from {@code idm.discovery-url} when the one
+   * kept is older than {@code idm.metadata-cache-ttl}.
    *
-   * @return the document
-   * @throws org.springframework.web.client.RestClientException when IDM does not answer with one
+   * @return the document, holding all four of its values
+   * @throws IdmUnavailable when IDM does not answer with a document holding all four
    */
   public Document document() {
-    return restClient.get().uri(idm.discoveryUrl()).retrieve().body(Document.class);
+    Fetched<Document> known = fetched.get();
+    if (known != null && known.isFreshFor(idm.metadataCacheTtl())) {
+      return known.value();
+    }
+    Document document = usable(fetch());
+    fetched.set(new Fetched<>(document, Instant.now()));
+    return document;
+  }
+
+  private Document fetch() {
+    try {
+      return restClient.get().uri(idm.discoveryUrl()).retrieve().body(Document.class);
+    } catch (RestClientException e) {
+      throw new IdmUnavailable(
+          "IDM's discovery document at " + idm.discoveryUrl() + " could not be fetched", e);
+    }
+  }
+
+  private Document usable(Document document) {
+    if (document == null) {
+      throw new IdmUnavailable("IDM's discovery document at " + idm.discoveryUrl() + " is empty");
+    }
+    requirePresent(document.issuer(), "issuer");
+    requirePresent(document.authorizationEndpoint(), "authorization_endpoint");
+    requirePresent(document.tokenEndpoint(), "token_endpoint");
+    requirePresent(document.jwksUri(), "jwks_uri");
+    return document;
+  }
+
+  private void requirePresent(Object value, String name) {
+    if (value == null || value.toString().isBlank()) {
+      throw new IdmUnavailable(
+          "IDM's discovery document at " + idm.discoveryUrl() + " has no " + name);
+    }
   }
 }

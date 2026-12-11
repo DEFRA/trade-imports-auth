@@ -3,6 +3,7 @@ package uk.gov.defra.trade.imports.auth.idm;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import java.net.URI;
+import java.time.Duration;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.validation.annotation.Validated;
 
@@ -17,6 +18,8 @@ import org.springframework.validation.annotation.Validated;
  * @param serviceId the service IDM's roles are held for
  * @param policy the IDM policy the authorize request names
  * @param redirectUrl where IDM sends the browser back to, the front door's callback
+ * @param metadataCacheTtl how long IDM's discovery document and key set are kept before they
+ *     are fetched again
  */
 @Validated
 @ConfigurationProperties(prefix = "idm")
@@ -27,4 +30,5 @@ public record IdmProperties(
     @NotBlank String clientSecret,
     @NotBlank String serviceId,
     @NotBlank String policy,
-    @NotNull URI redirectUrl) {}
+    @NotNull URI redirectUrl,
+    @NotNull Duration metadataCacheTtl) {}

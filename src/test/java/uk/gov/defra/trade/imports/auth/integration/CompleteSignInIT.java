@@ -330,6 +330,57 @@ class CompleteSignInIT extends IntegrationBase {
   }
 
   @Test
+  void complete_answersIdmUnavailableAndUsesUpTheRoundTripWhenIdmsTokenEndpointFails()
+      throws Exception {
+    Begun begun = beginSignIn();
+    idm.failTokenEndpoint();
+
+    expectRefusal(completeWithCode(begun), 502, "idm-unavailable");
+    assertThat(roundTrips.existsById(begun.state())).isFalse();
+    assertThat(sessions.count()).isZero();
+  }
+
+  @Test
+  void complete_answersIdmUnavailableWhenIdmsKeySetIsNotAKeySet() throws Exception {
+    Begun begun = beginSignIn();
+    idm.answerCode(CODE, IdmStub.lukeAtRebels(begun.roundTrip().nonce()).build());
+    idm.serveKeysBody("not a key set");
+
+    expectRefusal(completeWithCode(begun), 502, "idm-unavailable");
+  }
+
+  @Test
+  void complete_answersSignInRefusedWhenIdmsTokenResponseHoldsNoIdToken() throws Exception {
+    Begun begun = beginSignIn();
+    idm.answerEveryCodeWith("{\"token_type\":\"Bearer\",\"access_token\":\"opaque\"}");
+
+    expectRefusal(completeWithCode(begun), 422, "sign-in-refused");
+  }
+
+  @Test
+  void complete_answersSignInRefusedWhenTheRolesClaimIsNotAList() throws Exception {
+    Begun begun = beginSignIn();
+    idm.answerCode(
+        CODE,
+        IdmStub.lukeAtRebels(begun.roundTrip().nonce())
+            .claim("roles", "rel-rebels:Notifier:3")
+            .build());
+
+    expectRefusal(completeWithCode(begun), 422, "sign-in-refused");
+  }
+
+  @Test
+  void complete_answersSignInRefusedWhenTheIdTokenNamesNoFirstName() throws Exception {
+    Begun begun = beginSignIn();
+    idm.answerCode(
+        CODE,
+        IdmStub.lukeAtRebels(begun.roundTrip().nonce()).claim("firstName", null).build());
+
+    expectRefusal(completeWithCode(begun), 422, "sign-in-refused");
+    assertThat(sessions.count()).isZero();
+  }
+
+  @Test
   void complete_answersAccessRefusedWhenNoRoleAtTheChosenOrganisationIsApproved()
       throws Exception {
     Begun begun = beginSignIn();

@@ -19,6 +19,9 @@ import java.time.Instant;
 import java.util.Date;
 import java.util.List;
 import org.mockserver.client.MockServerClient;
+import org.mockserver.matchers.TimeToLive;
+import org.mockserver.matchers.Times;
+import org.mockserver.model.HttpRequest;
 
 /** IDM, played by MockServer: its discovery document, its keys and its token endpoint. */
 final class IdmStub {
@@ -27,6 +30,7 @@ final class IdmStub {
   static final String CLIENT_ID = "trade-imports-auth-test";
   static final String TOKEN_PATH = "/b2c_1a_signupsignin/oauth2/v2.0/token";
   static final String KEYS_PATH = "/b2c_1a_signupsignin/discovery/v2.0/keys";
+  private static final int OVERRIDE_PRIORITY = 10;
 
   private static final RSAKey SIGNING_KEY = newKey("idm-key-1");
   private static final RSAKey OTHER_KEY = newKey("idm-key-1");
@@ -69,6 +73,41 @@ final class IdmStub {
                 .withStatusCode(200)
                 .withHeader("Content-Type", "application/json")
                 .withBody(new JWKSet(SIGNING_KEY.toPublicJWK()).toString()));
+  }
+
+  /** Answers the discovery URL with this body in place of the working document. */
+  void serveDiscoveryBody(String body) {
+    overriding(request().withMethod("GET").withPath(IntegrationBase.IDM_DISCOVERY_PATH), 200, body);
+  }
+
+  /** Fails at the discovery URL, as IDM does when it is down. */
+  void failDiscovery() {
+    overriding(request().withMethod("GET").withPath(IntegrationBase.IDM_DISCOVERY_PATH), 503, "");
+  }
+
+  /** Answers the keys URI with this body in place of the signing key's JWKS. */
+  void serveKeysBody(String body) {
+    overriding(request().withMethod("GET").withPath(KEYS_PATH), 200, body);
+  }
+
+  /** Answers every code with this token response body. */
+  void answerEveryCodeWith(String body) {
+    overriding(request().withMethod("POST").withPath(TOKEN_PATH), 200, body);
+  }
+
+  /** Fails at the token endpoint, as IDM does when it is down. */
+  void failTokenEndpoint() {
+    overriding(request().withMethod("POST").withPath(TOKEN_PATH), 503, "");
+  }
+
+  private void overriding(HttpRequest request, int status, String body) {
+    mockServer
+        .when(request, Times.unlimited(), TimeToLive.unlimited(), OVERRIDE_PRIORITY)
+        .respond(
+            response()
+                .withStatusCode(status)
+                .withHeader("Content-Type", "application/json")
+                .withBody(body));
   }
 
   /** Answers the code with an ID token holding these claims. */

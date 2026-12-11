@@ -33,6 +33,7 @@ idm:
   service-id: ${IDM_SERVICE_ID:b6f7b9be-4b3e-4b1a-9c3a-111111111111}
   policy: ${IDM_POLICY:b2c_1a_signupsignin}
   redirect-url: ${IDM_REDIRECT_URL:http://localhost:3004/auth/next/callback}
+  metadata-cache-ttl: ${IDM_METADATA_CACHE_TTL:PT5M}
 
 sign-in:
   round-trip-lifetime: ${SIGN_IN_ROUND_TRIP_LIFETIME:PT10M}
