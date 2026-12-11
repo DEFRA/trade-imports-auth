@@ -17,5 +17,7 @@ public record BeginSignInRequest(
         @Size(max = 2048)
         @Pattern(regexp = "/(?![/\\\\]).*", message = "must be a path starting with a single /")
         String returnPath,
-    @Size(max = 64) String relationshipId,
+    @Size(max = 64)
+        @Pattern(regexp = "[A-Za-z0-9-]+", message = "must hold only letters, digits and hyphens")
+        String relationshipId,
     boolean forceReselection) {}

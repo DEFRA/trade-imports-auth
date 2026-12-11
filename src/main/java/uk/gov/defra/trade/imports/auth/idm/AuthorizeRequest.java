@@ -1,6 +1,10 @@
 package uk.gov.defra.trade.imports.auth.idm;
 
 import java.net.URI;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import org.springframework.web.util.UriComponentsBuilder;
 
 /**
@@ -32,23 +36,29 @@ public record AuthorizeRequest(
       URI origin = URI.create(idm.browserFacingOrigin());
       url.scheme(origin.getScheme()).host(origin.getHost()).port(origin.getPort());
     }
-    url.queryParam("client_id", idm.clientId())
-        .queryParam("redirect_uri", idm.redirectUrl())
-        .queryParam("response_type", "code")
-        .queryParam("response_mode", "query")
-        .queryParam("scope", "openid offline_access " + idm.clientId())
-        .queryParam("p", idm.policy())
-        .queryParam("serviceId", idm.serviceId())
-        .queryParam("state", state)
-        .queryParam("nonce", nonce)
-        .queryParam("code_challenge", codeChallenge)
-        .queryParam("code_challenge_method", "S256");
+    Map<String, String> query = new LinkedHashMap<>();
+    query.put("client_id", idm.clientId());
+    query.put("redirect_uri", idm.redirectUrl().toString());
+    query.put("response_type", "code");
+    query.put("response_mode", "query");
+    query.put("scope", "openid offline_access " + idm.clientId());
+    query.put("p", idm.policy());
+    query.put("serviceId", idm.serviceId());
+    query.put("state", state);
+    query.put("nonce", nonce);
+    query.put("code_challenge", codeChallenge);
+    query.put("code_challenge_method", "S256");
     if (relationshipId != null) {
-      url.queryParam("relationshipId", relationshipId);
+      query.put("relationshipId", relationshipId);
     }
     if (forceReselection) {
-      url.queryParam("forceReselection", true);
+      query.put("forceReselection", "true");
     }
-    return url.encode().build().toUri();
+    query.forEach((name, value) -> url.queryParam(name, encoded(value)));
+    return url.build(true).toUri();
+  }
+
+  private static String encoded(String value) {
+    return URLEncoder.encode(value, StandardCharsets.UTF_8).replace("+", "%20");
   }
 }

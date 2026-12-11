@@ -2,6 +2,7 @@ package uk.gov.defra.trade.imports.auth.session;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Objects;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.mapping.Document;
 
@@ -36,4 +37,21 @@ public record Session(
     Instant createdAt,
     Instant lastSeenAt,
     Instant absoluteExpiresAt,
-    Instant deleteAt) {}
+    Instant deleteAt) {
+
+  public Session {
+    Objects.requireNonNull(sessionKeyHash, "sessionKeyHash");
+    Objects.requireNonNull(sessionRef, "sessionRef");
+    Objects.requireNonNull(subject, "subject");
+    Objects.requireNonNull(provider, "provider");
+    Objects.requireNonNull(displayName, "displayName");
+    Objects.requireNonNull(organisationId, "organisationId");
+    Objects.requireNonNull(organisationName, "organisationName");
+    Objects.requireNonNull(currentRelationshipId, "currentRelationshipId");
+    roles = List.copyOf(roles);
+    Objects.requireNonNull(createdAt, "createdAt");
+    Objects.requireNonNull(lastSeenAt, "lastSeenAt");
+    Objects.requireNonNull(absoluteExpiresAt, "absoluteExpiresAt");
+    Objects.requireNonNull(deleteAt, "deleteAt");
+  }
+}

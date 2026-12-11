@@ -75,6 +75,20 @@ class AuthorizeRequestTest {
   }
 
   @Test
+  void urlFor_encodesEachValueSoItArrivesAtIdmUnchanged() {
+    String awkward = "{x} a+b&c=d";
+
+    URI url =
+        new AuthorizeRequest(awkward, "nonce-1", "challenge-1", awkward, false)
+            .urlFor(AUTHORIZATION_ENDPOINT, idmReachedOn(""));
+
+    assertThat(queryOf(url))
+        .containsEntry("state", awkward)
+        .containsEntry("relationshipId", awkward)
+        .containsEntry("scope", "openid offline_access client-1");
+  }
+
+  @Test
   void urlFor_asksIdmToPreSelectTheRelationshipAndShowItsPickerAgain() {
     URI url =
         new AuthorizeRequest("state-1", "nonce-1", "challenge-1", "relationship-1", true)

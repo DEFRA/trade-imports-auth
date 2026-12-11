@@ -147,6 +147,7 @@ class BeginSignInIT extends IntegrationBase {
         "{\"returnPath\":\"/\\\\evil.example/\"}",
         "{\"returnPath\":\"https://evil.example/\"}",
         "{\"returnPath\":\"/\",\"relationshipId\":\"12345678901234567890123456789012345678901234567890123456789012345\"}",
+        "{\"returnPath\":\"/\",\"relationshipId\":\"{x}\"}",
         "not json"
       })
   void begin_refusesABodyWithNoReturnPathOrABadOneWith400AndKeepsNothing(String body)

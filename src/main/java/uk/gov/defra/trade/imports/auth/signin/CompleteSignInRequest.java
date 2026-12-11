@@ -3,6 +3,7 @@ package uk.gov.defra.trade.imports.auth.signin;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 /**
@@ -16,8 +17,8 @@ import jakarta.validation.constraints.Size;
  */
 public record CompleteSignInRequest(
     @NotBlank @Size(max = 256) String state,
-    @Size(max = 4096) String code,
-    @Size(max = 256) String error,
+    @Size(max = 4096) @Pattern(regexp = ".*\\S.*", message = "must not be blank") String code,
+    @Size(max = 256) @Pattern(regexp = ".*\\S.*", message = "must not be blank") String error,
     @Size(max = 1024) String errorDescription,
     @Size(max = 256) String bindingValue) {
 
@@ -25,5 +26,11 @@ public record CompleteSignInRequest(
   @AssertTrue(message = "must name exactly one of code and error")
   public boolean isCodeOrError() {
     return (code == null) != (error == null);
+  }
+
+  @Override
+  public String toString() {
+    return "CompleteSignInRequest[state=<redacted>, code=<redacted>, error=%s, bindingValue=<redacted>]"
+        .formatted(error);
   }
 }

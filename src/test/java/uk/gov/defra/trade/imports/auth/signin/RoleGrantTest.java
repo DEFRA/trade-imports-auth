@@ -58,6 +58,34 @@ class RoleGrantTest {
   }
 
   @Test
+  void of_findsTheTokenInconsistentWhenTheCurrentRelationshipEntryIsTruncated() {
+    IdToken token =
+        new IdToken(
+            "sub-luke",
+            "Luke",
+            "Skywalker",
+            "rel-rebels",
+            List.of("rel-rebels:org-rebels"),
+            List.of("rel-rebels:Notifier:3"));
+
+    assertThat(RoleGrant.of(token))
+        .isInstanceOfSatisfying(
+            RoleGrant.Refused.class,
+            refused -> assertThat(refused.refusal().getCode()).isEqualTo("sign-in-inconsistent"));
+  }
+
+  @Test
+  void of_refusesAccessWhenTheOnlyRoleEntryAtTheCurrentOrganisationIsMalformed() {
+    RoleGrant grant =
+        RoleGrant.of(lukeSignedInFor("rel-rebels", List.of("rel-rebels:Notifier:3:Admin")));
+
+    assertThat(grant)
+        .isInstanceOfSatisfying(
+            RoleGrant.Refused.class,
+            refused -> assertThat(refused.refusal().getCode()).isEqualTo("access-refused"));
+  }
+
+  @Test
   void of_keepsAColonInTheOrganisationName() {
     IdToken token =
         new IdToken(

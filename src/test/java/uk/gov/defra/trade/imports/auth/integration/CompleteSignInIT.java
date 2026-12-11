@@ -24,9 +24,6 @@ import java.util.Date;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
-import javax.crypto.Cipher;
-import javax.crypto.spec.GCMParameterSpec;
-import javax.crypto.spec.SecretKeySpec;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -38,6 +35,7 @@ import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.index.IndexInfo;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.ResultActions;
+import uk.gov.defra.trade.imports.auth.session.SealedValues;
 import uk.gov.defra.trade.imports.auth.session.Session;
 import uk.gov.defra.trade.imports.auth.session.SessionRepository;
 import uk.gov.defra.trade.imports.auth.signin.SignInRoundTrip;
@@ -118,16 +116,7 @@ class CompleteSignInIT extends IntegrationBase {
   }
 
   private String sessionKeyIn(String sealedValue) throws Exception {
-    String[] versionAndSealed = sealedValue.split("\\.", 2);
-    byte[] ivAndSealed = Base64.getUrlDecoder().decode(versionAndSealed[1]);
-    Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
-    cipher.init(
-        Cipher.DECRYPT_MODE,
-        new SecretKeySpec(Base64.getDecoder().decode(sealingKey), "AES"),
-        new GCMParameterSpec(128, ivAndSealed, 0, 12));
-    cipher.updateAAD(versionAndSealed[0].getBytes(StandardCharsets.US_ASCII));
-    return new String(
-        cipher.doFinal(ivAndSealed, 12, ivAndSealed.length - 12), StandardCharsets.US_ASCII);
+    return SealedValues.open(sealingKey, sealedValue);
   }
 
   private static String sha256Base64Url(String value) throws Exception {
@@ -415,9 +404,12 @@ class CompleteSignInIT extends IntegrationBase {
         "{\"code\":\"code-1\"}",
         "{\"state\":\"state-1\"}",
         "{\"state\":\"state-1\",\"code\":\"code-1\",\"error\":\"access_denied\"}",
+        "{\"state\":\"state-1\",\"code\":\"\"}",
+        "{\"state\":\"state-1\",\"code\":\"   \"}",
+        "{\"state\":\"state-1\",\"code\":\"code-1\",\"error\":\"\"}",
         "not json"
       })
-  void complete_refusesABodyWithNoStateOrNotExactlyOneOfCodeAndErrorWith400(String body)
+  void complete_refusesABodyWithNoStateOrNotExactlyOneNonBlankCodeOrErrorWith400(String body)
       throws Exception {
     mockMvc
         .perform(
