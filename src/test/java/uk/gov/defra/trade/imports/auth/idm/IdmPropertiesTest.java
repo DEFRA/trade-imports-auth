@@ -32,12 +32,12 @@ class IdmPropertiesTest {
 
   @Test
   void binding_shouldLeaveNoBrowserFacingOrigin_whenTheSettingIsEmpty() {
-    assertThat(boundWithBrowserFacingOrigin("").browserFacingOrigin()).isEmpty();
+    assertThat(boundWithBrowserFacingOrigin("").browserFacingOriginIfSet()).isEmpty();
   }
 
   @Test
   void binding_shouldParseTheBrowserFacingOrigin_whenTheSettingIsAnOrigin() {
-    assertThat(boundWithBrowserFacingOrigin("http://localhost:3200").browserFacingOrigin())
+    assertThat(boundWithBrowserFacingOrigin("http://localhost:3200").browserFacingOriginIfSet())
         .contains(URI.create("http://localhost:3200"));
   }
 
@@ -48,9 +48,10 @@ class IdmPropertiesTest {
         "http://localhost:3200/path",
         "/just-a-path",
         "http://localhost:3200?x=1",
-        "http://localhost:3200#top"
+        "http://localhost:3200#top",
+        "http://user@localhost:3200"
       })
-  void binding_shouldStopStartUp_whenTheBrowserFacingOriginIsNotAnOrigin(String setting) {
+  void binding_shouldRefuseTheSetting_whenTheBrowserFacingOriginIsNotAnOrigin(String setting) {
     assertThatThrownBy(() -> boundWithBrowserFacingOrigin(setting))
         .isInstanceOf(BindException.class)
         .rootCause()

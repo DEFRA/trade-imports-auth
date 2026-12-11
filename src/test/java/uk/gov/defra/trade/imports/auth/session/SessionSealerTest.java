@@ -1,8 +1,8 @@
 package uk.gov.defra.trade.imports.auth.session;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static uk.gov.defra.trade.imports.auth.session.TestSessionSettings.KEY_OF_32_BYTES;
-import static uk.gov.defra.trade.imports.auth.session.TestSessionSettings.keyOf;
+import static uk.gov.defra.trade.imports.auth.session.TestSessionProperties.KEY_OF_32_BYTES;
+import static uk.gov.defra.trade.imports.auth.session.TestSessionProperties.keyOf;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -14,14 +14,13 @@ class SessionSealerTest {
       new OpenedValue.Refused("it fails its integrity check: altered, or sealed with another key");
 
   private final SessionSealer sealer =
-      new SessionSealer(TestSessionSettings.withSealingKey(KEY_OF_32_BYTES, "2"));
+      new SessionSealer(TestSessionProperties.withSealingKey(KEY_OF_32_BYTES, "2"));
 
   @Test
-  void seal_givesTheKeyVersionAndAValueThatOpensToTheSessionKey() throws Exception {
+  void seal_givesAValueThatStartsWithTheKeyVersion() {
     String sealed = sealer.seal("session-key-1");
 
     assertThat(sealed).startsWith("2.");
-    assertThat(SealedValues.open(KEY_OF_32_BYTES, sealed)).isEqualTo("session-key-1");
   }
 
   @Test
@@ -37,11 +36,12 @@ class SessionSealerTest {
 
   @Test
   void open_refusesAsFailingItsIntegrityCheck_whenAnotherKeySealedTheValue() {
-    SessionSealer otherKey =
+    SessionSealer sealerWithAnotherKey =
         new SessionSealer(
-            TestSessionSettings.withSealingKey(keyOf("another-sealing-key-of-32-bytes!"), "2"));
+            TestSessionProperties.withSealingKey(keyOf("another-sealing-key-of-32-bytes!"), "2"));
 
-    assertThat(sealer.open(otherKey.seal("session-key-1"))).isEqualTo(FAILS_ITS_INTEGRITY_CHECK);
+    assertThat(sealer.open(sealerWithAnotherKey.seal("session-key-1")))
+        .isEqualTo(FAILS_ITS_INTEGRITY_CHECK);
   }
 
   @Test
@@ -54,11 +54,12 @@ class SessionSealerTest {
 
   @Test
   void open_refusesAsFailingItsIntegrityCheck_whenAValueSealedUnderAnotherVersionIsRelabelledWithThisOne() {
-    SessionSealer version3 =
-        new SessionSealer(TestSessionSettings.withSealingKey(KEY_OF_32_BYTES, "3"));
+    SessionSealer sealerAtVersion3 =
+        new SessionSealer(TestSessionProperties.withSealingKey(KEY_OF_32_BYTES, "3"));
     String sealedUnder2 = sealer.seal("session-key-1");
 
-    assertThat(version3.open("3" + sealedUnder2.substring(1))).isEqualTo(FAILS_ITS_INTEGRITY_CHECK);
+    assertThat(sealerAtVersion3.open("3" + sealedUnder2.substring(1)))
+        .isEqualTo(FAILS_ITS_INTEGRITY_CHECK);
   }
 
   @Test

@@ -13,7 +13,8 @@ import org.springframework.data.mongodb.core.mapping.Document;
  * @param nonce the nonce the ID token must carry
  * @param returnPath where the user goes once signed in
  * @param beganAt when the sign-in began
- * @param deleteAt the time after which this record may be deleted
+ * @param deleteAt when the sign-in can no longer be completed, and after which this record is
+ *     deleted
  */
 @Document("signInRoundTrips")
 public record SignInRoundTrip(

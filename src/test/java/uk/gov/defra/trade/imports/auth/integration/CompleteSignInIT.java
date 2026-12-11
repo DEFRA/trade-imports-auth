@@ -9,7 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static uk.gov.defra.trade.imports.auth.SignInTestSupport.queryOf;
-import static uk.gov.defra.trade.imports.auth.SignInTestSupport.sha256Base64Url;
+import static uk.gov.defra.trade.imports.auth.Sha256.base64Url;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -27,11 +27,11 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockserver.verify.VerificationTimes;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.ResultActions;
-import uk.gov.defra.trade.imports.auth.session.SealedValues;
+import uk.gov.defra.trade.imports.auth.session.OpenedValue;
+import uk.gov.defra.trade.imports.auth.session.SessionSealer;
 import uk.gov.defra.trade.imports.auth.session.Session;
 import uk.gov.defra.trade.imports.auth.session.SessionRepository;
 import uk.gov.defra.trade.imports.auth.signin.SignInRoundTrip;
@@ -45,8 +45,7 @@ class CompleteSignInIT extends IntegrationBase {
   @Autowired private SignInRoundTripRepository roundTrips;
   @Autowired private SessionRepository sessions;
 
-  @Value("${session.sealing-key}")
-  private String sealingKey;
+  @Autowired private SessionSealer sealer;
 
   private IdmStub idm;
 
@@ -92,8 +91,8 @@ class CompleteSignInIT extends IntegrationBase {
         .andExpect(jsonPath("$.code").value(code));
   }
 
-  private String sessionKeyIn(String sealedValue) throws Exception {
-    return SealedValues.open(sealingKey, sealedValue);
+  private String sessionKeyIn(String sealedValue) {
+    return ((OpenedValue.SessionKey) sealer.open(sealedValue)).sessionKey();
   }
 
   @Test
@@ -111,7 +110,7 @@ class CompleteSignInIT extends IntegrationBase {
 
     String sealedValue = objectMapper.readTree(answer).get("sealedSessionValue").asText();
     Session session =
-        sessions.findById(sha256Base64Url(sessionKeyIn(sealedValue))).orElseThrow();
+        sessions.findById(base64Url(sessionKeyIn(sealedValue))).orElseThrow();
     assertThat(sealedValue).startsWith("1.");
     assertThat(session.subject()).isEqualTo("sub-luke");
     assertThat(session.provider()).isEqualTo("IDM");
@@ -126,7 +125,7 @@ class CompleteSignInIT extends IntegrationBase {
     assertThat(Duration.between(session.absoluteExpiresAt(), session.deleteAt()))
         .isEqualTo(Duration.ofHours(24));
     assertThat(
-            Instant.parse(objectMapper.readTree(answer).get("sessionExpiresAt").asText())
+            Instant.parse(objectMapper.readTree(answer).get("sessionAbsoluteExpiresAt").asText())
                 .truncatedTo(ChronoUnit.MILLIS))
         .isEqualTo(session.absoluteExpiresAt());
     assertThat(roundTrips.existsById(begun.state())).isFalse();
@@ -148,7 +147,7 @@ class CompleteSignInIT extends IntegrationBase {
                     params(
                         param("grant_type", "authorization_code"),
                         param("client_id", IdmStub.CLIENT_ID),
-                        param("client_secret", "integration-test-client-secret"),
+                        param("client_secret", IdmStub.CLIENT_SECRET),
                         param("code", CODE),
                         param("code_verifier", begun.roundTrip().codeVerifier()),
                         param("redirect_uri", "http://localhost:3004/auth/next/callback"))),
@@ -184,7 +183,7 @@ class CompleteSignInIT extends IntegrationBase {
     roundTrips.insert(
         new SignInRoundTrip(
             "state-expired",
-            sha256Base64Url("binding"),
+            base64Url("binding"),
             "verifier",
             "nonce",
             RETURN_PATH,
@@ -299,7 +298,7 @@ class CompleteSignInIT extends IntegrationBase {
   }
 
   @Test
-  void complete_answersIdmUnavailableAndUsesUpTheRoundTripWhenIdmsTokenEndpointFails()
+  void complete_answersIdmUnusableAndUsesUpTheRoundTripWhenIdmsTokenEndpointFails()
       throws Exception {
     Begun begun = beginSignIn();
     idm.failTokenEndpoint();
@@ -311,7 +310,7 @@ class CompleteSignInIT extends IntegrationBase {
 
   @ParameterizedTest
   @ValueSource(strings = {"not a key set", "", "{\"keys\":[]}"})
-  void complete_answersIdmUnavailableWhenIdmsKeySetHoldsNoUsableKey(String keySet)
+  void complete_answersIdmUnusableWhenIdmsKeySetHoldsNoUsableKey(String keySet)
       throws Exception {
     Begun begun = beginSignIn();
     idm.answerCode(CODE, IdmStub.lukeAtRebelsWithNonce(begun.roundTrip().nonce()).build());

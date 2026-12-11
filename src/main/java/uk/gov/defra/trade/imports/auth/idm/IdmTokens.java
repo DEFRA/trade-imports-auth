@@ -45,7 +45,7 @@ public class IdmTokens {
    * @param nonce the nonce the sign-in sent
    * @return the ID token's claims
    * @throws UnusableTokenAnswer when IDM refuses the code, or the ID token is not valid
-   * @throws IdmUnavailable when IDM cannot be reached, fails, or serves no usable key set
+   * @throws IdmUnusable when IDM cannot be reached, fails, or serves no usable key set
    */
   public IdTokenClaims exchange(
       IdmDiscovery.Document discovery, String code, String codeVerifier, String nonce) {
@@ -105,7 +105,7 @@ public class IdmTokens {
     } catch (HttpClientErrorException e) {
       throw new UnusableTokenAnswer("IDM refused the code with " + e.getStatusCode(), e);
     } catch (RestClientException e) {
-      throw new IdmUnavailable("IDM's token endpoint " + discovery.tokenEndpoint() + " failed", e);
+      throw new IdmUnusable("IDM's token endpoint " + discovery.tokenEndpoint() + " failed", e);
     }
   }
 

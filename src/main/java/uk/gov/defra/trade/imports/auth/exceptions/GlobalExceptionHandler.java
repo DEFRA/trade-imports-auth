@@ -14,7 +14,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
-import uk.gov.defra.trade.imports.auth.idm.IdmUnavailable;
+import uk.gov.defra.trade.imports.auth.idm.IdmUnusable;
 import uk.gov.defra.trade.imports.auth.session.SessionRefusal;
 import uk.gov.defra.trade.imports.auth.signin.SignInRefusal;
 
@@ -40,22 +40,14 @@ public class GlobalExceptionHandler {
 
   @ExceptionHandler(SignInRefusal.class)
   public ProblemDetail handleSignInRefusal(SignInRefusal refusal) {
-    ProblemDetail problemDetail =
-        problem(
-            refusal.getStatus(),
-            refusal.getMessage(),
-            refusal.getCode(),
-            "Sign-in not completed");
-    problemDetail.setProperty("code", refusal.getCode());
-    return problemDetail;
+    return refusalProblem(
+        refusal.getStatus(), refusal.getMessage(), refusal.getCode(), "Sign-in not completed");
   }
 
   @ExceptionHandler(SessionRefusal.class)
   public ProblemDetail handleSessionRefusal(SessionRefusal refusal) {
-    ProblemDetail problemDetail =
-        problem(HttpStatus.UNAUTHORIZED, refusal.getMessage(), refusal.getCode(), "Session not live");
-    problemDetail.setProperty("code", refusal.getCode());
-    return problemDetail;
+    return refusalProblem(
+        refusal.getStatus(), refusal.getMessage(), refusal.getCode(), "Session not live");
   }
 
   @ExceptionHandler(MissingRequestHeaderException.class)
@@ -68,12 +60,10 @@ public class GlobalExceptionHandler {
     return problemDetail;
   }
 
-  @ExceptionHandler(IdmUnavailable.class)
-  public ProblemDetail handleIdmUnavailable(IdmUnavailable ex) {
-    ProblemDetail problemDetail =
-        problem(HttpStatus.BAD_GATEWAY, "IDM is unavailable", "idm-unavailable", "IDM unavailable");
-    problemDetail.setProperty("code", "idm-unavailable");
-    return problemDetail;
+  @ExceptionHandler(IdmUnusable.class)
+  public ProblemDetail handleIdmUnusable(IdmUnusable ex) {
+    return refusalProblem(
+        HttpStatus.BAD_GATEWAY, "IDM is unavailable", "idm-unavailable", "IDM unavailable");
   }
 
   @ExceptionHandler(HttpMessageNotReadableException.class)
@@ -92,6 +82,13 @@ public class GlobalExceptionHandler {
         "An unexpected error occurred. Please try again later.",
         "internal-error",
         "Internal Server Error");
+  }
+
+  private static ProblemDetail refusalProblem(
+      HttpStatusCode status, String detail, String code, String title) {
+    ProblemDetail problemDetail = problem(status, detail, code, title);
+    problemDetail.setProperty("code", code);
+    return problemDetail;
   }
 
   private static ProblemDetail validationProblem(String detail) {

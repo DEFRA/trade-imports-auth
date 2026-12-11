@@ -4,7 +4,8 @@ info:
   version: 0.1.0
   description: |
     The INS auth service's API, as the INS front door calls it to sign a user in,
-    and as a journey frontend calls it to check a session.
+    and as a frontend serving a page calls it to check a session: today
+    ins-administration's `/next/session`, and the journey frontends in the design.
 
     The auth service is the only OpenID Connect client of IDM (Defra Customer
     Identity). The front door never talks to IDM: it begins a sign-in here, sends
@@ -161,9 +162,9 @@ paths:
     post:
       tags:
         - sessions
-      summary: Check a session
+      summary: Check a session, and mark it seen on the user's own page load
       description: |
-        A journey frontend serving a page checks the session its session cookie
+        A frontend serving a page checks the session its session cookie
         names. It sends the cookie's sealed value in `Ins-Session-Token`, and
         passes on the browser's `Sec-Fetch-Site`, `Sec-Fetch-Mode`,
         `Sec-Fetch-Dest` and `Accept` as `Ins-Browser-Fetch-Site`,
@@ -188,7 +189,7 @@ paths:
           service's current sealing key, or no session matches it.
         - **401 `session-expired`:** the session has gone unused for longer
           than 30 minutes, or 8 hours have passed since sign-in.
-      operationId: check-session
+      operationId: check-and-mark-session
       parameters:
         - name: Ins-Session-Token
           in: header
@@ -327,7 +328,7 @@ components:
       required:
         - sealedSessionValue
         - returnPath
-        - sessionExpiresAt
+        - sessionAbsoluteExpiresAt
       properties:
         sealedSessionValue:
           type: string
@@ -336,7 +337,7 @@ components:
           type: string
           description: The return path the sign-in began with.
           example: /gbn-ag/notifications/123
-        sessionExpiresAt:
+        sessionAbsoluteExpiresAt:
           type: string
           format: date-time
           description: |
@@ -394,7 +395,7 @@ components:
           type: string
         code:
           type: string
-          description: The refusal, for the front door to act on.
+          description: The refusal, for the caller to act on.
           enum:
             - sign-in-unknown
             - sign-in-refused

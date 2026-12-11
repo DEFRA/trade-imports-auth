@@ -4,12 +4,11 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Base64;
 
-/** Session settings with the lifetimes the service runs with, for unit tests. */
-final class TestSessionSettings {
+final class TestSessionProperties {
 
   static final String KEY_OF_32_BYTES = keyOf("unit-test-sealing-key-of-32-byte");
 
-  private TestSessionSettings() {}
+  private TestSessionProperties() {}
 
   static String keyOf(String phrase) {
     return Base64.getEncoder().encodeToString(phrase.getBytes(StandardCharsets.US_ASCII));

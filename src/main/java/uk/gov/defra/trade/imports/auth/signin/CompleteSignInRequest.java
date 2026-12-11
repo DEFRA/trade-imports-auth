@@ -17,10 +17,13 @@ import jakarta.validation.constraints.Size;
  */
 public record CompleteSignInRequest(
     @NotBlank @Size(max = 256) String state,
-    @Size(max = 4096) @Pattern(regexp = ".*\\S.*", message = "must not be blank") String code,
-    @Size(max = 256) @Pattern(regexp = ".*\\S.*", message = "must not be blank") String error,
+    @Size(max = 4096) @Pattern(regexp = NOT_BLANK, message = MUST_NOT_BE_BLANK) String code,
+    @Size(max = 256) @Pattern(regexp = NOT_BLANK, message = MUST_NOT_BE_BLANK) String error,
     @Size(max = 1024) String errorDescription,
     @Size(max = 256) String bindingValue) {
+
+  private static final String NOT_BLANK = ".*\\S.*";
+  private static final String MUST_NOT_BE_BLANK = "must not be blank";
 
   @JsonIgnore
   @AssertTrue(message = "must name exactly one of code and error")

@@ -6,7 +6,6 @@ import static uk.gov.defra.trade.imports.auth.SignInTestSupport.queryOf;
 import java.net.URI;
 import java.time.Duration;
 import java.util.Map;
-import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 class AuthorizeRequestTest {
@@ -15,11 +14,11 @@ class AuthorizeRequestTest {
       URI.create("http://host.docker.internal:3200/b2c_1a_signupsignin/oauth2/v2.0/authorize");
 
   private static IdmProperties idmSettings() {
-    return idmSettingsWithBrowserFacingOrigin(Optional.empty());
+    return idmSettingsWithBrowserFacingOrigin(null);
   }
 
   private static IdmProperties idmSettingsWithBrowserFacingOrigin(
-      Optional<URI> browserFacingOrigin) {
+      URI browserFacingOrigin) {
     return new IdmProperties(
         URI.create("http://host.docker.internal:3200/discovery"),
         browserFacingOrigin,
@@ -62,7 +61,7 @@ class AuthorizeRequestTest {
             .urlFor(
                 AUTHORIZATION_ENDPOINT,
                 idmSettingsWithBrowserFacingOrigin(
-                    Optional.of(URI.create("http://localhost:3200"))));
+                    URI.create("http://localhost:3200")));
 
     assertThat(url.getScheme() + "://" + url.getAuthority() + url.getPath())
         .isEqualTo("http://localhost:3200/b2c_1a_signupsignin/oauth2/v2.0/authorize");
@@ -80,6 +79,9 @@ class AuthorizeRequestTest {
         .containsEntry("state", awkward)
         .containsEntry("relationshipId", awkward)
         .containsEntry("scope", "openid offline_access client-1");
+    assertThat(url.getRawQuery())
+        .contains("scope=openid%20offline_access%20client-1")
+        .contains("state=%7Bx%7D%20a%2Bb%26c%3Dd");
   }
 
   @Test

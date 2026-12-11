@@ -14,7 +14,7 @@ class BrowserRequestTest {
 
   @ParameterizedTest
   @ValueSource(strings = {"none", "same-origin"})
-  void isOwnPageLoad_shouldBeTrue_forANavigationToADocumentNoOtherSiteStartedThatAcceptsHtml(
+  void isOwnPageLoad_shouldBeTrue_forANavigationToADocumentFromNoneOrTheSameOriginThatAcceptsHtml(
       String fetchSite) {
     assertThat(new BrowserRequest(fetchSite, "navigate", "document", BROWSER_ACCEPT).isOwnPageLoad())
         .isTrue();
@@ -27,20 +27,29 @@ class BrowserRequestTest {
   }
 
   @ParameterizedTest
+  @CsvSource({
+    "same-site, navigate, document",
+    "cross-site, navigate, document",
+    "none, cors, document",
+    "none, no-cors, document",
+    "none, navigate, iframe",
+    "none, navigate, empty"
+  })
+  void isOwnPageLoad_shouldBeFalse_whenTheFetchSiteIsNotNoneOrSameOriginOrItIsNotANavigationToADocument(
+      String fetchSite, String fetchMode, String fetchDest) {
+    assertThat(new BrowserRequest(fetchSite, fetchMode, fetchDest, BROWSER_ACCEPT).isOwnPageLoad())
+        .isFalse();
+  }
+
+  @ParameterizedTest
   @CsvSource(
       nullValues = "null",
       value = {
-        "same-site, navigate, document",
-        "cross-site, navigate, document",
         "null, navigate, document",
-        "none, cors, document",
-        "none, no-cors, document",
         "none, null, document",
-        "none, navigate, iframe",
-        "none, navigate, empty",
         "none, navigate, null"
       })
-  void isOwnPageLoad_shouldBeFalse_whenAnotherSiteStartedItOrItIsNotANavigationToADocument(
+  void isOwnPageLoad_shouldBeFalse_whenAFetchMetadataHeaderIsMissing(
       String fetchSite, String fetchMode, String fetchDest) {
     assertThat(new BrowserRequest(fetchSite, fetchMode, fetchDest, BROWSER_ACCEPT).isOwnPageLoad())
         .isFalse();

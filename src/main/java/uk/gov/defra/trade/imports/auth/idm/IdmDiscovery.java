@@ -2,9 +2,6 @@ package uk.gov.defra.trade.imports.auth.idm;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.net.URI;
-import java.time.Instant;
-import java.util.concurrent.atomic.AtomicReference;
-import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
@@ -14,12 +11,17 @@ import org.springframework.web.client.RestClientException;
  * idm.metadata-cache-ttl}.
  */
 @Component
-@RequiredArgsConstructor
 public class IdmDiscovery {
 
   private final RestClient restClient;
   private final IdmProperties idmSettings;
-  private final AtomicReference<Fetched<Document>> fetched = new AtomicReference<>();
+  private final Kept<Document> kept;
+
+  public IdmDiscovery(RestClient restClient, IdmProperties idmSettings) {
+    this.restClient = restClient;
+    this.idmSettings = idmSettings;
+    this.kept = new Kept<>(idmSettings.metadataCacheTtl());
+  }
 
   /** The discovery document's values this service uses. */
   public record Document(
@@ -32,31 +34,25 @@ public class IdmDiscovery {
    * Returns IDM's discovery document, fetching it from {@code idm.discovery-url} when the one
    * kept is older than {@code idm.metadata-cache-ttl}.
    *
-   * @return the document, holding all four of its values
-   * @throws IdmUnavailable when IDM does not answer with a document holding all four
+   * @return the document, holding every one of its values
+   * @throws IdmUnusable when IDM does not answer with a document holding every value
    */
   public Document document() {
-    Fetched<Document> known = fetched.get();
-    if (known != null && known.isFreshFor(idmSettings.metadataCacheTtl())) {
-      return known.value();
-    }
-    Document document = usable(fetch());
-    fetched.set(new Fetched<>(document, Instant.now()));
-    return document;
+    return kept.getOrFetch(() -> usable(fetch()));
   }
 
   private Document fetch() {
     try {
       return restClient.get().uri(idmSettings.discoveryUrl()).retrieve().body(Document.class);
     } catch (RestClientException e) {
-      throw new IdmUnavailable(
+      throw new IdmUnusable(
           "IDM's discovery document at " + idmSettings.discoveryUrl() + " could not be fetched", e);
     }
   }
 
   private Document usable(Document document) {
     if (document == null) {
-      throw new IdmUnavailable(
+      throw new IdmUnusable(
           "IDM's discovery document at " + idmSettings.discoveryUrl() + " is empty");
     }
     requirePresent(document.issuer(), "issuer");
@@ -68,7 +64,7 @@ public class IdmDiscovery {
 
   private void requirePresent(Object value, String name) {
     if (value == null || value.toString().isBlank()) {
-      throw new IdmUnavailable(
+      throw new IdmUnusable(
           "IDM's discovery document at " + idmSettings.discoveryUrl() + " has no " + name);
     }
   }

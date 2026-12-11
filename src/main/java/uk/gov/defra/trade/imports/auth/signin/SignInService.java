@@ -13,7 +13,7 @@ import uk.gov.defra.trade.imports.auth.idm.IdTokenClaims;
 import uk.gov.defra.trade.imports.auth.idm.IdmDiscovery;
 import uk.gov.defra.trade.imports.auth.idm.IdmProperties;
 import uk.gov.defra.trade.imports.auth.idm.IdmTokens;
-import uk.gov.defra.trade.imports.auth.idm.IdmUnavailable;
+import uk.gov.defra.trade.imports.auth.idm.IdmUnusable;
 import uk.gov.defra.trade.imports.auth.idm.UnusableTokenAnswer;
 import uk.gov.defra.trade.imports.auth.session.Session;
 import uk.gov.defra.trade.imports.auth.session.SessionProperties;
@@ -40,7 +40,7 @@ public class SignInService {
    *
    * @param request the return path, and what IDM should pre-select or show
    * @return IDM's authorize URL and the binding value
-   * @throws IdmUnavailable when IDM's discovery document cannot be used; nothing is kept
+   * @throws IdmUnusable when IDM's discovery document cannot be used; nothing is kept
    */
   public BeginSignInResponse begin(BeginSignInRequest request) {
     String state = RandomValues.newValue();
@@ -50,7 +50,7 @@ public class SignInService {
     String codeVerifier = RandomValues.newValue();
     String bindingValue = RandomValues.newValue();
     Instant beganAt = Instant.now();
-    Instant bindingExpiresAt = beganAt.plus(signInSettings.roundTripLifetime());
+    Instant roundTripExpiresAt = beganAt.plus(signInSettings.roundTripLifetime());
 
     roundTrips.insert(
         new SignInRoundTrip(
@@ -60,7 +60,7 @@ public class SignInService {
             nonce,
             request.returnPath(),
             beganAt,
-            bindingExpiresAt));
+            roundTripExpiresAt));
 
     AuthorizeRequest authorize =
         new AuthorizeRequest(
@@ -77,7 +77,7 @@ public class SignInService {
         signInRef,
         request.relationshipId(),
         request.forceReselection());
-    return new BeginSignInResponse(authorizeUrl, bindingValue, bindingExpiresAt);
+    return new BeginSignInResponse(authorizeUrl, bindingValue, roundTripExpiresAt);
   }
 
   /**
@@ -86,7 +86,7 @@ public class SignInService {
    * @param request the callback's values and the binding cookie's value
    * @return the sealed session value and the return path
    * @throws SignInRefusal when the sign-in is unknown, refused, inconsistent or refused access
-   * @throws IdmUnavailable when IDM cannot be reached or fails; the round trip is used up
+   * @throws IdmUnusable when IDM cannot be reached or fails; the round trip is used up
    */
   public CompleteSignInResponse complete(CompleteSignInRequest request) {
     String signInRef = Sha256.base64Url(request.state());
@@ -165,7 +165,7 @@ public class SignInService {
   private static <T> T fromIdm(String signInRef, String outcome, Supplier<T> call) {
     try {
       return call.get();
-    } catch (IdmUnavailable e) {
+    } catch (IdmUnusable e) {
       log.warn("Sign-in {} not {}: {}", signInRef, outcome, e.getMessage(), e);
       throw e;
     }

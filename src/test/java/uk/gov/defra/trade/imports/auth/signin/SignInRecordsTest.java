@@ -13,13 +13,16 @@ class SignInRecordsTest {
   private static final String SEALED = "1.sealed-value-1";
 
   @Test
-  void beginSignInResponse_printsNeitherTheAuthorizeUrlNorTheBindingValue() {
+  void beginSignInResponse_printsTheBindingExpiryWithTheAuthorizeUrlAndBindingValueRedacted() {
     String printed =
         new BeginSignInResponse(
                 "http://idm.test/authorize?state=" + STATE, BINDING, Instant.EPOCH)
             .toString();
 
-    assertThat(printed).doesNotContain(STATE, BINDING);
+    assertThat(printed)
+        .isEqualTo(
+            "BeginSignInResponse[authorizeUrl=<redacted>, bindingValue=<redacted>,"
+                + " bindingExpiresAt=1970-01-01T00:00:00Z]");
   }
 
   @Test
@@ -44,9 +47,12 @@ class SignInRecordsTest {
   }
 
   @Test
-  void completeSignInResponse_printsTheReturnPathButNotTheSealedValue() {
+  void completeSignInResponse_printsTheReturnPathAndAbsoluteExpiryWithTheSealedValueRedacted() {
     String printed = new CompleteSignInResponse(SEALED, "/gbn-ag", Instant.EPOCH).toString();
 
-    assertThat(printed).doesNotContain(SEALED).contains("/gbn-ag");
+    assertThat(printed)
+        .isEqualTo(
+            "CompleteSignInResponse[sealedSessionValue=<redacted>, returnPath=/gbn-ag,"
+                + " sessionAbsoluteExpiresAt=1970-01-01T00:00:00Z]");
   }
 }

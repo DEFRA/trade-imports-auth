@@ -35,6 +35,7 @@ final class IdmStub {
   static final String KEYS_PATH = "/b2c_1a_signupsignin/discovery/v2.0/keys";
   static final String ISSUER = "http://idm.issuer.test";
   static final String CLIENT_ID = "trade-imports-auth-test";
+  static final String CLIENT_SECRET = "integration-test-client-secret";
   private static final int OVERRIDE_PRIORITY = 10;
 
   private static final RSAKey SIGNING_KEY = newKey("idm-key-1");
@@ -90,15 +91,15 @@ final class IdmStub {
                 .withBody(new JWKSet(SIGNING_KEY.toPublicJWK()).toString()));
   }
 
-  void serveDiscoveryWithout(String value) {
+  void serveDiscoveryWithout(String field) {
     Map<String, String> document = discoveryDocument();
-    document.remove(value);
+    document.remove(field);
     serveDiscoveryBody(json(document));
   }
 
-  void serveDiscoveryWithBlank(String value) {
+  void serveDiscoveryWithBlank(String field) {
     Map<String, String> document = discoveryDocument();
-    document.put(value, "");
+    document.put(field, "");
     serveDiscoveryBody(json(document));
   }
 

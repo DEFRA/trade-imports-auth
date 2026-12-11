@@ -45,16 +45,16 @@ public record SessionProperties(
   }
 
   private static byte[] sealingKeyBytesOf(String sealingKey) {
-    int keyBytes = 32;
+    int keyLength = 32;
     byte[] decoded;
     try {
       decoded = Base64.getDecoder().decode(sealingKey == null ? "" : sealingKey);
     } catch (IllegalArgumentException e) {
       throw new IllegalArgumentException("session.sealing-key must be Base64", e);
     }
-    if (decoded.length != keyBytes) {
+    if (decoded.length != keyLength) {
       throw new IllegalArgumentException(
-          "session.sealing-key must be " + keyBytes + " bytes in Base64, not " + decoded.length);
+          "session.sealing-key must be " + keyLength + " bytes in Base64, not " + decoded.length);
     }
     return decoded;
   }

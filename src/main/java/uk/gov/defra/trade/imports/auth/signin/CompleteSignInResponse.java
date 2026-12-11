@@ -8,17 +8,17 @@ import java.time.Instant;
  *
  * @param sealedSessionValue the sealed session key, which the session cookie carries
  * @param returnPath the return path the sign-in began with
- * @param sessionExpiresAt when the session ends however recently it was used, which the session
- *     cookie lives until
+ * @param sessionAbsoluteExpiresAt the session's absolute end, which the session cookie lives until
  */
 public record CompleteSignInResponse(
     @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String sealedSessionValue,
     @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String returnPath,
-    @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Instant sessionExpiresAt) {
+    @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Instant sessionAbsoluteExpiresAt) {
 
   @Override
   public String toString() {
-    return "CompleteSignInResponse[sealedSessionValue=<redacted>, returnPath=%s, sessionExpiresAt=%s]"
-        .formatted(returnPath, sessionExpiresAt);
+    return ("CompleteSignInResponse[sealedSessionValue=<redacted>, returnPath=%s,"
+            + " sessionAbsoluteExpiresAt=%s]")
+        .formatted(returnPath, sessionAbsoluteExpiresAt);
   }
 }

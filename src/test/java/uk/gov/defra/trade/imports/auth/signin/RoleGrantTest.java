@@ -33,7 +33,7 @@ class RoleGrantTest {
   }
 
   @Test
-  void of_grantsTheCurrentOrganisationWithOnlyItsApprovedRoles() {
+  void of_shouldGrantTheCurrentOrganisationWithOnlyItsApprovedRoles() {
     RoleGrant grant =
         RoleGrant.of(
             lukeSignedInFor(
@@ -48,7 +48,7 @@ class RoleGrantTest {
   }
 
   @Test
-  void of_refusesAccessWhenNoRoleAtTheCurrentOrganisationIsApproved() {
+  void of_shouldRefuseAccess_whenNoRoleAtTheCurrentOrganisationIsApproved() {
     RoleGrant grant =
         RoleGrant.of(
             lukeSignedInFor(
@@ -61,7 +61,7 @@ class RoleGrantTest {
   }
 
   @Test
-  void of_findsTheTokenInconsistentWhenTheCurrentRelationshipIsNotOneOfItsRelationships() {
+  void of_shouldFindTheTokenInconsistent_whenTheCurrentRelationshipIsNotOneOfItsRelationships() {
     RoleGrant grant =
         RoleGrant.of(
             lukeSignedInFor(

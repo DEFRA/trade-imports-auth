@@ -34,7 +34,7 @@ public record AuthorizeRequest(
   public URI urlFor(URI authorizationEndpoint, IdmProperties idmSettings) {
     UriComponentsBuilder url = UriComponentsBuilder.fromUri(authorizationEndpoint);
     idmSettings
-        .browserFacingOrigin()
+        .browserFacingOriginIfSet()
         .ifPresent(
             origin -> url.scheme(origin.getScheme()).host(origin.getHost()).port(origin.getPort()));
     Map<String, String> query = new LinkedHashMap<>();

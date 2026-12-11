@@ -15,8 +15,9 @@ import java.util.Locale;
 public record BrowserRequest(String fetchSite, String fetchMode, String fetchDest, String accept) {
 
   /**
-   * Whether the request is the user's own page load: a navigation to a document, which no other
-   * site started, and which accepts HTML.
+   * Whether the request is the user's own page load: a navigation to a document whose fetch site
+   * is {@code none} or {@code same-origin}, and which accepts HTML. A {@code same-site} fetch site,
+   * or a missing fetch metadata header, is not.
    *
    * @return true for the user's own page load
    */

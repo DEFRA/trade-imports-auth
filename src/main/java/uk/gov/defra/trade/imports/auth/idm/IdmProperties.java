@@ -6,6 +6,7 @@ import java.net.URI;
 import java.time.Duration;
 import java.util.Optional;
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.lang.Nullable;
 import org.springframework.validation.annotation.Validated;
 
 /**
@@ -26,7 +27,7 @@ import org.springframework.validation.annotation.Validated;
 @ConfigurationProperties(prefix = "idm")
 public record IdmProperties(
     @NotNull URI discoveryUrl,
-    Optional<URI> browserFacingOrigin,
+    @Nullable URI browserFacingOrigin,
     @NotBlank String clientId,
     @NotBlank String clientSecret,
     @NotBlank String serviceId,
@@ -35,16 +36,27 @@ public record IdmProperties(
     @NotNull Duration metadataCacheTtl) {
 
   public IdmProperties {
-    browserFacingOrigin =
-        browserFacingOrigin == null
-            ? Optional.empty()
-            : browserFacingOrigin.filter(origin -> !origin.toString().isEmpty());
-    browserFacingOrigin.ifPresent(IdmProperties::requireAnOrigin);
+    if (browserFacingOrigin != null && browserFacingOrigin.toString().isEmpty()) {
+      browserFacingOrigin = null;
+    }
+    if (browserFacingOrigin != null) {
+      requireAnOrigin(browserFacingOrigin);
+    }
+  }
+
+  /**
+   * The origin the browser reaches IDM on.
+   *
+   * @return the origin, or empty when the browser reaches IDM on the discovery document's own
+   */
+  public Optional<URI> browserFacingOriginIfSet() {
+    return Optional.ofNullable(browserFacingOrigin);
   }
 
   private static void requireAnOrigin(URI origin) {
     boolean hasOnlySchemeHostAndPort =
         origin.getScheme() != null
+            && origin.getRawUserInfo() == null
             && origin.getHost() != null
             && (origin.getRawPath() == null || origin.getRawPath().isEmpty())
             && origin.getRawQuery() == null

@@ -51,19 +51,23 @@ class IdTokenClaimsTest {
         "rel-rebels:org-rebels::1:Employee:1",
         ":org-rebels:Rebels:1:Employee:1"
       })
-  void read_shouldLeaveOutAndListARelationship_whenItIsTruncatedOrNamesABlankPart(String entry) {
-    IdTokenClaims claims = lukeWith(List.of(entry), List.of());
+  void read_shouldLeaveOutAndListARelationshipAndKeepTheReadableOne_whenItIsTruncatedOrNamesABlankPart(
+      String entry) {
+    IdTokenClaims claims =
+        lukeWith(List.of("rel-jedi:org-jedi:Jedi:1:Employee:1", entry), List.of());
 
-    assertThat(claims.relationships()).isEmpty();
+    assertThat(claims.relationships())
+        .containsExactly(new Relationship("rel-jedi", "org-jedi", "Jedi"));
     assertThat(claims.unreadableEntries()).containsExactly(entry);
   }
 
   @ParameterizedTest
   @ValueSource(strings = {"rel-rebels:Notifier:3:Admin", "rel-rebels::3", "rel-rebels:Notifier"})
-  void read_shouldLeaveOutAndListARole_whenItIsNotThreeNonBlankParts(String entry) {
-    IdTokenClaims claims = lukeWith(List.of(), List.of(entry));
+  void read_shouldLeaveOutAndListARoleAndKeepTheReadableOne_whenItIsNotThreeNonBlankParts(
+      String entry) {
+    IdTokenClaims claims = lukeWith(List.of(), List.of("rel-jedi:Notifier:3", entry));
 
-    assertThat(claims.roles()).isEmpty();
+    assertThat(claims.roles()).containsExactly(new Role("rel-jedi", "Notifier", "3"));
     assertThat(claims.unreadableEntries()).containsExactly(entry);
   }
 

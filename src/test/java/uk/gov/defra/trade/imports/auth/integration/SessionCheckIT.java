@@ -5,7 +5,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-import static uk.gov.defra.trade.imports.auth.SignInTestSupport.sha256Base64Url;
+import static uk.gov.defra.trade.imports.auth.Sha256.base64Url;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import java.time.Duration;
@@ -42,7 +42,7 @@ class SessionCheckIT extends IntegrationBase {
     Instant createdAt = absoluteExpiresAt.minus(Duration.ofHours(8));
     return sessions.insert(
         new Session(
-            sha256Base64Url(SESSION_KEY),
+            base64Url(SESSION_KEY),
             "session-ref-1",
             "subject-luke",
             "IDM",
@@ -80,7 +80,7 @@ class SessionCheckIT extends IntegrationBase {
   }
 
   private Instant storedLastSeenAt() {
-    return sessions.findById(sha256Base64Url(SESSION_KEY)).orElseThrow().lastSeenAt();
+    return sessions.findById(base64Url(SESSION_KEY)).orElseThrow().lastSeenAt();
   }
 
   private static void expectRefusal(ResultActions result, String code) throws Exception {

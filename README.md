@@ -3,7 +3,8 @@
 The INS auth service. In the INS auth design it is the only OpenID Connect
 client of IDM (Defra Customer Identity): it begins and completes each sign-in
 for the INS front door, `trade-imports-ins-frontend`, keeps the session, and
-checks it for the journey frontends.
+checks it for a frontend serving a page: today ins-administration's `/next/session`,
+and the journey frontends in the design.
 It listens on port 8092.
 
 Built from the CDP Java Spring Boot backend template.
@@ -96,7 +97,7 @@ To sign someone in, run it in the trade-imports workspace's Docker stack, beside
 the IDM stub, the INS front door and the routing proxy:
 
 ```bash
-tim docker up --branch feat/EUDPA-879-ins-auth-sign-in --profile database --profile infrastructure --profile servicebus --profile stubs --profile backend --profile frontend --profile idm --profile auth
+tim docker up --branch <your-branch> --profile database --profile infrastructure --profile servicebus --profile stubs --profile backend --profile frontend --profile idm --profile auth
 ```
 
 The workspace's `docker/stack/AGENTS.md`, "Signing in end to end through the
@@ -128,7 +129,7 @@ running, sign-in answers 502 `idm-unavailable`.
   refuses with `404 sign-in-unknown`, or `422 sign-in-refused`,
   `access-refused` or `sign-in-inconsistent`.
 - `POST /sessions/checks` checks the session the sealed value in
-  `Ins-Session-Token` names, for a journey frontend serving a page. It answers
+  `Ins-Session-Token` names, for a frontend serving a page. It answers
   the user's name, organisation, approved roles and `lastSeenAt`, and refuses
   with `401 session-unknown` or `session-expired`. A session ends once unused for
   `SESSION_IDLE_LIFETIME` (30 minutes by default), or `SESSION_ABSOLUTE_LIFETIME`
@@ -136,11 +137,16 @@ running, sign-in answers 502 `idm-unavailable`.
   `Sec-Fetch-*` and `Accept` headers show it, passed on as `Ins-Browser-Fetch-Site`,
   `-Mode`, `-Dest` and `Ins-Browser-Accept`, moves `lastSeenAt` on.
 
+IDM's discovery document and key set are kept for `IDM_METADATA_CACHE_TTL`.
+When an ID token names a key the kept set lacks, as after IDM rotates its keys,
+the key set is fetched again once before the token is refused.
+
 [`docs/openapi/api-contract.locked.yaml`](docs/openapi/api-contract.locked.yaml)
-describes the API, and is the contract the INS front door and journey frontends
-build to. `ApiContractIT` checks the service's paths, operation ids, tags,
-response codes, header parameters, property names and required properties
-against it, so a change to the API changes that file in the same pull request.
+describes the API, and is the contract the INS front door and the frontends
+that check sessions build to. `ApiContractIT` checks the service's paths,
+operation ids, tags, response codes, header parameters, error answers' schema,
+property names and required properties against it, so a change to the API
+changes that file in the same pull request.
 
 ### Docker image
 

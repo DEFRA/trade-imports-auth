@@ -6,7 +6,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static uk.gov.defra.trade.imports.auth.SignInTestSupport.queryOf;
-import static uk.gov.defra.trade.imports.auth.SignInTestSupport.sha256Base64Url;
+import static uk.gov.defra.trade.imports.auth.Sha256.base64Url;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import java.net.URI;
@@ -36,7 +36,7 @@ class BeginSignInIT extends IntegrationBase {
     idm.serveDiscoveryAndKeys();
   }
 
-  private void expectIdmUnavailableAndNothingKept() throws Exception {
+  private void expectIdmUnusableAndNothingKept() throws Exception {
     mockMvc
         .perform(
             post("/sign-ins").contentType(MediaType.APPLICATION_JSON).content("{\"returnPath\":\"/\"}"))
@@ -47,7 +47,7 @@ class BeginSignInIT extends IntegrationBase {
     assertThat(roundTrips.count()).isZero();
   }
 
-  private void expectRefusedWith400AndNothingKept(String body) throws Exception {
+  private void beginSignInExpectingRefusalWith400AndNothingKept(String body) throws Exception {
     mockMvc
         .perform(post("/sign-ins").contentType(MediaType.APPLICATION_JSON).content(body))
         .andExpect(status().isBadRequest())
@@ -77,11 +77,11 @@ class BeginSignInIT extends IntegrationBase {
         .containsEntry("p", "b2c_1a_signupsignin")
         .containsEntry("serviceId", "service-1")
         .containsEntry("nonce", roundTrip.nonce())
-        .containsEntry("code_challenge", sha256Base64Url(roundTrip.codeVerifier()))
+        .containsEntry("code_challenge", base64Url(roundTrip.codeVerifier()))
         .containsEntry("code_challenge_method", "S256")
         .doesNotContainKeys("relationshipId", "forceReselection");
     assertThat(roundTrip.bindingValueHash())
-        .isEqualTo(sha256Base64Url(begun.get("bindingValue").asText()));
+        .isEqualTo(base64Url(begun.get("bindingValue").asText()));
     assertThat(roundTrip.returnPath()).isEqualTo("/gbn-ag/notifications/123?tab=documents");
     assertThat(Duration.between(roundTrip.beganAt(), roundTrip.deleteAt()))
         .isEqualTo(Duration.ofMinutes(10));
@@ -125,13 +125,13 @@ class BeginSignInIT extends IntegrationBase {
       })
   void begin_shouldRefuseWith400AndKeepNothing_whenReturnPathIsMissingOrNotASinglySlashedPath(
       String body) throws Exception {
-    expectRefusedWith400AndNothingKept(body);
+    beginSignInExpectingRefusalWith400AndNothingKept(body);
   }
 
   @Test
   void begin_shouldRefuseWith400AndKeepNothing_whenReturnPathIsLongerThan2048Characters()
       throws Exception {
-    expectRefusedWith400AndNothingKept("{\"returnPath\":\"/" + "a".repeat(2048) + "\"}");
+    beginSignInExpectingRefusalWith400AndNothingKept("{\"returnPath\":\"/" + "a".repeat(2048) + "\"}");
   }
 
   @ParameterizedTest
@@ -139,46 +139,46 @@ class BeginSignInIT extends IntegrationBase {
       strings = {"12345678901234567890123456789012345678901234567890123456789012345", "{x}"})
   void begin_shouldRefuseWith400AndKeepNothing_whenRelationshipIdIsLongerThan64OrNotLettersDigitsAndHyphens(
       String relationshipId) throws Exception {
-    expectRefusedWith400AndNothingKept(
+    beginSignInExpectingRefusalWith400AndNothingKept(
         "{\"returnPath\":\"/\",\"relationshipId\":\"" + relationshipId + "\"}");
   }
 
   @Test
   void begin_shouldRefuseWith400AndKeepNothing_whenTheBodyIsNotJson() throws Exception {
-    expectRefusedWith400AndNothingKept("not json");
+    beginSignInExpectingRefusalWith400AndNothingKept("not json");
   }
 
   @Test
-  void begin_shouldAnswerIdmUnavailableAndKeepNothing_whenIdmsDiscoveryDocumentFails()
+  void begin_shouldAnswerIdmUnusableAndKeepNothing_whenIdmsDiscoveryDocumentFails()
       throws Exception {
     idm.failDiscovery();
 
-    expectIdmUnavailableAndNothingKept();
+    expectIdmUnusableAndNothingKept();
   }
 
   @Test
-  void begin_shouldAnswerIdmUnavailableAndKeepNothing_whenIdmsDiscoveryDocumentIsEmpty()
+  void begin_shouldAnswerIdmUnusableAndKeepNothing_whenIdmsDiscoveryDocumentIsEmpty()
       throws Exception {
     idm.serveDiscoveryBody("");
 
-    expectIdmUnavailableAndNothingKept();
+    expectIdmUnusableAndNothingKept();
   }
 
   @ParameterizedTest
   @ValueSource(strings = {"issuer", "authorization_endpoint", "token_endpoint", "jwks_uri"})
-  void begin_shouldAnswerIdmUnavailableAndKeepNothing_whenIdmsDiscoveryDocumentLacksAValue(
-      String missing) throws Exception {
-    idm.serveDiscoveryWithout(missing);
+  void begin_shouldAnswerIdmUnusableAndKeepNothing_whenIdmsDiscoveryDocumentLacksAValue(
+      String missingField) throws Exception {
+    idm.serveDiscoveryWithout(missingField);
 
-    expectIdmUnavailableAndNothingKept();
+    expectIdmUnusableAndNothingKept();
   }
 
   @ParameterizedTest
   @ValueSource(strings = {"issuer", "authorization_endpoint", "token_endpoint", "jwks_uri"})
-  void begin_shouldAnswerIdmUnavailableAndKeepNothing_whenAValueInIdmsDiscoveryDocumentIsBlank(
-      String blank) throws Exception {
-    idm.serveDiscoveryWithBlank(blank);
+  void begin_shouldAnswerIdmUnusableAndKeepNothing_whenAValueInIdmsDiscoveryDocumentIsBlank(
+      String blankField) throws Exception {
+    idm.serveDiscoveryWithBlank(blankField);
 
-    expectIdmUnavailableAndNothingKept();
+    expectIdmUnusableAndNothingKept();
   }
 }

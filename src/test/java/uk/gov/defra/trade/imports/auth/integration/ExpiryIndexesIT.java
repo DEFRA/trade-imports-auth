@@ -25,7 +25,7 @@ class ExpiryIndexesIT extends IntegrationBase {
 
   @ParameterizedTest
   @MethodSource("recordsAndTheirIndexes")
-  void createIndexes_shouldPutATtlIndexOnDeleteAtThatExpiresAtOnce(
+  void createIndexes_shouldPutATtlIndexOnDeleteAtThatExpiresEachRecordAtItsDeleteAtTime(
       Class<?> recordType, String indexName) {
     IndexInfo index =
         mongoTemplate.indexOps(recordType).getIndexInfo().stream()

@@ -24,7 +24,6 @@ spring:
 
 idm:
   browser-facing-origin: http://idm.browser.test
-  client-secret: integration-test-client-secret
   service-id: service-1
   policy: b2c_1a_signupsignin
   redirect-url: http://localhost:3004/auth/next/callback

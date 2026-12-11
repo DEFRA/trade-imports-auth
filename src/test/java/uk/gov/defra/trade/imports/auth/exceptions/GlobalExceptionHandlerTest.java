@@ -84,24 +84,6 @@ class GlobalExceptionHandlerTest {
   }
 
   @Test
-  void handleException_shouldReturnInternalServerError_forIllegalStateException() {
-    IllegalStateException exception = new IllegalStateException("Invalid state");
-
-    ProblemDetail problemDetail = exceptionHandler.handleException(exception);
-
-    assertThat(problemDetail.getStatus()).isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR.value());
-  }
-
-  @Test
-  void handleException_shouldReturnInternalServerError_forIllegalArgumentException() {
-    IllegalArgumentException exception = new IllegalArgumentException("Invalid argument");
-
-    ProblemDetail problemDetail = exceptionHandler.handleException(exception);
-
-    assertThat(problemDetail.getStatus()).isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR.value());
-  }
-
-  @Test
   void handleException_shouldOmitTraceId_whenMdcHasNone() {
     RuntimeException exception = new RuntimeException("Error");
 

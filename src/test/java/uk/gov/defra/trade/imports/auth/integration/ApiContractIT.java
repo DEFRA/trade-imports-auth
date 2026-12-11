@@ -13,9 +13,10 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.function.Function;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.yaml.snakeyaml.Yaml;
 
 class ApiContractIT extends IntegrationBase {
@@ -109,57 +110,58 @@ class ApiContractIT extends IntegrationBase {
         .isEqualTo(byPathAndMethod(lockedContract(), responseCodes));
   }
 
-  @Test
   @SuppressWarnings("unchecked")
-  void liveApiDocsHaveTheLockedHeaderParametersAndWhetherEachIsRequired() throws Exception {
-    Function<Map<String, Object>, Set<String>> headers =
-        operation -> {
-          Set<String> names = new TreeSet<>();
-          List<Map<String, Object>> parameters =
-              (List<Map<String, Object>>) operation.get("parameters");
-          if (parameters != null) {
-            parameters.stream()
-                .filter(parameter -> "header".equals(parameter.get("in")))
-                .forEach(
-                    parameter ->
-                        names.add(
-                            parameter.get("name")
-                                + (Boolean.TRUE.equals(parameter.get("required"))
-                                    ? " required"
-                                    : " optional")));
-          }
-          return names;
-        };
+  private static Set<String> headerParametersAndWhetherRequiredOf(Map<String, Object> operation) {
+    List<Map<String, Object>> parameters =
+        (List<Map<String, Object>>) operation.getOrDefault("parameters", List.of());
+    Set<String> labels = new TreeSet<>();
+    parameters.stream()
+        .filter(parameter -> "header".equals(parameter.get("in")))
+        .forEach(parameter -> labels.add(headerParameterLabelOf(parameter)));
+    return labels;
+  }
 
-    assertThat(byPathAndMethod(liveApiDocs(), headers))
-        .isEqualTo(byPathAndMethod(lockedContract(), headers));
+  private static String headerParameterLabelOf(Map<String, Object> parameter) {
+    String requirement = Boolean.TRUE.equals(parameter.get("required")) ? "required" : "optional";
+    return parameter.get("name") + " " + requirement;
+  }
+
+  @SuppressWarnings("unchecked")
+  private static Map<String, Object> errorAnswerSchemasOf(Map<String, Object> operation) {
+    Map<String, Object> schemas = new TreeMap<>();
+    ((Map<String, Object>) operation.get("responses"))
+        .forEach(
+            (status, response) -> {
+              if (status.startsWith("4") || status.startsWith("5")) {
+                schemas.putAll(schemasOfAnswer(status, (Map<String, Object>) response));
+              }
+            });
+    return schemas;
+  }
+
+  @SuppressWarnings("unchecked")
+  private static Map<String, Object> schemasOfAnswer(String status, Map<String, Object> answer) {
+    Map<String, Object> schemas = new TreeMap<>();
+    ((Map<String, Object>) answer.get("content"))
+        .forEach(
+            (mediaType, media) ->
+                schemas.put(
+                    status + " " + mediaType,
+                    mapAt((Map<String, Object>) media, "schema").get("$ref")));
+    return schemas;
   }
 
   @Test
-  @SuppressWarnings("unchecked")
-  void liveApiDocsDescribeEachErrorAnswerWithTheLockedSchema() throws Exception {
-    Function<Map<String, Object>, Map<String, Object>> errorSchemas =
-        operation -> {
-          Map<String, Object> schemas = new TreeMap<>();
-          ((Map<String, Object>) operation.get("responses"))
-              .forEach(
-                  (code, response) -> {
-                    if (code.startsWith("4") || code.startsWith("5")) {
-                      Map<String, Object> content =
-                          (Map<String, Object>) ((Map<String, Object>) response).get("content");
-                      content.forEach(
-                          (mediaType, media) ->
-                              schemas.put(
-                                  code + " " + mediaType,
-                                  ((Map<String, Object>) ((Map<String, Object>) media).get("schema"))
-                                      .get("$ref")));
-                    }
-                  });
-          return schemas;
-        };
+  void liveApiDocsHaveTheLockedHeaderParametersAndWhetherEachIsRequired() throws Exception {
+    assertThat(byPathAndMethod(liveApiDocs(), ApiContractIT::headerParametersAndWhetherRequiredOf))
+        .isEqualTo(
+            byPathAndMethod(lockedContract(), ApiContractIT::headerParametersAndWhetherRequiredOf));
+  }
 
-    assertThat(byPathAndMethod(liveApiDocs(), errorSchemas))
-        .isEqualTo(byPathAndMethod(lockedContract(), errorSchemas));
+  @Test
+  void liveApiDocsDescribeEachErrorAnswerWithTheLockedSchema() throws Exception {
+    assertThat(byPathAndMethod(liveApiDocs(), ApiContractIT::errorAnswerSchemasOf))
+        .isEqualTo(byPathAndMethod(lockedContract(), ApiContractIT::errorAnswerSchemasOf));
   }
 
   @Test
@@ -175,16 +177,18 @@ class ApiContractIT extends IntegrationBase {
     assertThat(codes.apply(liveApiDocs())).isEqualTo(codes.apply(lockedContract()));
   }
 
-  @ParameterizedTest
-  @ValueSource(
-      strings = {
+  static Stream<String> lockedSchemaNames() {
+    return Stream.of(
         "BeginSignInRequest",
         "BeginSignInResponse",
         "CompleteSignInRequest",
         "CompleteSignInResponse",
         "SessionCheckResponse",
-        "Problem"
-      })
+        "Problem");
+  }
+
+  @ParameterizedTest
+  @MethodSource("lockedSchemaNames")
   void liveApiDocsHaveTheLockedPropertyNames(String schema) throws Exception {
     Set<String> live =
         new TreeSet<>(mapAt(liveApiDocs(), "components", "schemas", schema, "properties").keySet());
@@ -196,15 +200,7 @@ class ApiContractIT extends IntegrationBase {
   }
 
   @ParameterizedTest
-  @ValueSource(
-      strings = {
-        "BeginSignInRequest",
-        "BeginSignInResponse",
-        "CompleteSignInRequest",
-        "CompleteSignInResponse",
-        "SessionCheckResponse",
-        "Problem"
-      })
+  @MethodSource("lockedSchemaNames")
   void liveApiDocsHaveTheLockedRequiredProperties(String schema) throws Exception {
     assertThat(requiredOf(liveApiDocs(), schema)).isEqualTo(requiredOf(lockedContract(), schema));
   }

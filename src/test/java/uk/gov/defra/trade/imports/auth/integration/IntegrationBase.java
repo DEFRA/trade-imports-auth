@@ -52,6 +52,7 @@ abstract class IntegrationBase {
     registry.add("idm.discovery-url",
         () -> MOCK_SERVER_CONTAINER.getEndpoint() + IdmStub.DISCOVERY_PATH);
     registry.add("idm.client-id", () -> IdmStub.CLIENT_ID);
+    registry.add("idm.client-secret", () -> IdmStub.CLIENT_SECRET);
     registry.add("spring.data.mongodb.uri", MONGO_CONTAINER::getReplicaSetUrl);
     registry.add("spring.data.mongodb.ssl.enabled", () -> "false");
   }

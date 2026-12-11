@@ -12,7 +12,10 @@ import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Service;
 import uk.gov.defra.trade.imports.auth.Sha256;
 
-/** Checks that a session token names a live session, and marks the user's own page loads. */
+/**
+ * Checks that a session token names a live session, and moves its {@code lastSeenAt} on the
+ * user's own page loads.
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -31,7 +34,7 @@ public class SessionCheckService {
    * @return the session, with {@code lastSeenAt} after this check
    * @throws SessionRefusal when no session matches the token, or its session has ended
    */
-  public SessionCheckResponse check(String sessionToken, BrowserRequest browserRequest) {
+  public SessionCheckResponse checkAndMarkSeen(String sessionToken, BrowserRequest browserRequest) {
     Session session = loadLiveSession(sessionToken);
     if (!browserRequest.isOwnPageLoad()) {
       log.info(
@@ -50,15 +53,18 @@ public class SessionCheckService {
     String sessionKeyHash =
         switch (sealer.open(sessionToken)) {
           case OpenedValue.SessionKey(String sessionKey) -> Sha256.base64Url(sessionKey);
-          case OpenedValue.Refused(String reason) ->
-              throw refusedAsUnknown("the session token does not open: " + reason);
+          case OpenedValue.Refused(String reason) -> {
+            log.info("Session check refused: the session token does not open: {}", reason);
+            throw SessionRefusal.unknown();
+          }
         };
     Session session =
         mongoTemplate.findOne(
             bySessionKeyHash(sessionKeyHash).withReadPreference(ReadPreference.primary()),
             Session.class);
     if (session == null) {
-      throw refusedAsUnknown("no session matches the session token");
+      log.info("Session check refused: no session matches the session token");
+      throw SessionRefusal.unknown();
     }
     refuseEnded(session, Instant.now());
     return session;
@@ -92,10 +98,5 @@ public class SessionCheckService {
 
   private static Query bySessionKeyHash(String sessionKeyHash) {
     return Query.query(Criteria.where("_id").is(sessionKeyHash));
-  }
-
-  private static SessionRefusal refusedAsUnknown(String reason) {
-    log.info("Session check refused: {}", reason);
-    return SessionRefusal.unknown();
   }
 }

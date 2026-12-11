@@ -5,9 +5,11 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Function;
+import java.util.stream.Stream;
 
 /**
- * The claims of a validated IDM ID token that a session is built from.
+ * The claims of an IDM ID token: the user, the relationship they signed in for, their readable
+ * relationships and roles, and the entries that could not be read.
  *
  * @param subject the user, IDM's {@code sub}
  * @param firstName the user's first name
@@ -88,23 +90,27 @@ public record IdTokenClaims(
       String currentRelationshipId,
       List<String> relationshipEntries,
       List<String> roleEntries) {
-    List<String> unreadableEntries = new ArrayList<>();
+    EntriesRead<Relationship> relationships = readEach(relationshipEntries, Relationship::read);
+    EntriesRead<Role> roles = readEach(roleEntries, Role::read);
     return new IdTokenClaims(
         subject,
         firstName,
         lastName,
         currentRelationshipId,
-        readEach(relationshipEntries, Relationship::read, unreadableEntries),
-        readEach(roleEntries, Role::read, unreadableEntries),
-        List.copyOf(unreadableEntries));
+        relationships.readable(),
+        roles.readable(),
+        Stream.concat(relationships.unreadable().stream(), roles.unreadable().stream()).toList());
   }
 
-  private static <T> List<T> readEach(
-      List<String> entries, Function<String, Optional<T>> reader, List<String> unreadableEntries) {
-    List<T> read = new ArrayList<>();
+  private record EntriesRead<T>(List<T> readable, List<String> unreadable) {}
+
+  private static <T> EntriesRead<T> readEach(
+      List<String> entries, Function<String, Optional<T>> reader) {
+    List<T> readable = new ArrayList<>();
+    List<String> unreadable = new ArrayList<>();
     for (String entry : entries) {
-      reader.apply(entry).ifPresentOrElse(read::add, () -> unreadableEntries.add(entry));
+      reader.apply(entry).ifPresentOrElse(readable::add, () -> unreadable.add(entry));
     }
-    return List.copyOf(read);
+    return new EntriesRead<>(List.copyOf(readable), List.copyOf(unreadable));
   }
 }
