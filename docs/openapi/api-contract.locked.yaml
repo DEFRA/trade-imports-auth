@@ -11,8 +11,14 @@ info:
     here when IDM sends the browser back.
 
     **Wire conventions:** camelCase JSON properties; RFC 9457
-    `application/problem+json` errors with camelCase `traceId`, a `code` naming the
-    refusal, and, on a 400, an `errors` map keyed by wire field name.
+    `application/problem+json` errors with a `code` naming the refusal, a camelCase
+    `traceId` when the caller sends the CDP tracing header (`x-cdp-request-id`),
+    and, on a 400, an `errors` map keyed by wire field name, or by `codeOrError`
+    for the rule that a completion names exactly one of `code` and `error`.
+
+    **IDM unavailable:** when IDM cannot be reached, fails, or serves a discovery
+    document or key set this service cannot use, either call answers 502 with
+    `code` `idm-unavailable`.
 
     **Callers:** only INS services. Each call is meant to carry a CDP service token
     in `Authorization`; this version does not check it.
@@ -60,7 +66,13 @@ paths:
               schema:
                 $ref: "#/components/schemas/BeginSignInResponse"
         "400":
-          description: The return path is not a path, or the body is malformed
+          description: The return path is not a path, the relationship id holds a character it cannot, or the body is malformed
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "502":
+          description: "`idm-unavailable`: IDM's discovery document cannot be used. Nothing is kept."
           content:
             application/problem+json:
               schema:
@@ -82,14 +94,21 @@ paths:
 
         - **404 `sign-in-unknown`:** no round trip matches `state`. It expired, or
           was already used. Nothing else is checked.
-        - **422 `sign-in-refused`:** the binding value is missing or different, or
-          IDM sent an error instead of a code. The round trip is used up.
+        - **422 `sign-in-refused`:** the binding value is missing or different, IDM
+          sent an error instead of a code, IDM refused the code, or IDM answered
+          with an ID token that fails validation (no ID token, a bad signature,
+          another issuer or audience, expired, another nonce, a claim of the wrong
+          type, or no `sub`, `firstName`, `lastName` or `currentRelationshipId`). The
+          round trip is used up.
         - **422 `access-refused`:** the user has no role with status 3 at the
           organisation they signed in for. The round trip is used up and the
           tokens discarded.
         - **422 `sign-in-inconsistent`:** the token's `currentRelationshipId` is
           not one of its `relationships`. The round trip is used up and the tokens
           discarded.
+        - **502 `idm-unavailable`:** IDM cannot be reached, fails, or serves a
+          discovery document or key set this service cannot use. The round trip is
+          used up.
 
         No refusal creates a session record.
       operationId: complete-sign-in
@@ -107,7 +126,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/CompleteSignInResponse"
         "400":
-          description: The body names neither a code nor an error, or names both, or is malformed
+          description: The body names neither a code nor an error, or names both, names a blank one, or is malformed
           content:
             application/problem+json:
               schema:
@@ -120,6 +139,12 @@ paths:
                 $ref: "#/components/schemas/Problem"
         "422":
           description: "`sign-in-refused`, `access-refused` or `sign-in-inconsistent`"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "502":
+          description: "`idm-unavailable`"
           content:
             application/problem+json:
               schema:
@@ -139,6 +164,7 @@ components:
             INS path outside `/auth/`.
           minLength: 1
           maxLength: 2048
+          pattern: "^/(?![/\\\\]).*"
           example: /gbn-ag/notifications/123
         relationshipId:
           type: string
@@ -146,6 +172,7 @@ components:
             A relationship for IDM to pre-select. Sent only when the front door
             already knows one.
           maxLength: 64
+          pattern: "^[A-Za-z0-9-]+$"
           example: 0000000c-0000-4000-8000-000000000011
         forceReselection:
           type: boolean
@@ -173,7 +200,7 @@ components:
       type: object
       required:
         - state
-      description: Exactly one of `code` and `error`.
+      description: Exactly one of `code` and `error`, neither of them blank.
       properties:
         state:
           type: string
@@ -183,10 +210,12 @@ components:
           type: string
           description: The authorization code IDM sent back on the callback.
           maxLength: 4096
+          pattern: "\\S"
         error:
           type: string
           description: The `error` IDM sent back on the callback instead of a code.
           maxLength: 256
+          pattern: "\\S"
         errorDescription:
           type: string
           description: The `error_description` IDM sent with `error`, if any.
@@ -214,12 +243,11 @@ components:
         - type
         - title
         - status
-        - traceId
       properties:
         type:
           type: string
           format: uri-reference
-          example: about:blank
+          example: https://api.cdp.defra.cloud/problems/sign-in-unknown
         title:
           type: string
         status:
@@ -234,10 +262,15 @@ components:
             - sign-in-refused
             - access-refused
             - sign-in-inconsistent
+            - idm-unavailable
         traceId:
           type: string
+          description: The caller's CDP tracing header value. Present when the caller sends one.
         errors:
           type: object
-          description: On a 400, a message for each field at fault, keyed by wire field name.
+          description: |
+            On a 400, a message for each field at fault, keyed by wire field name, or
+            by `codeOrError` when a completion does not name exactly one of `code`
+            and `error`.
           additionalProperties:
             type: string

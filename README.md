@@ -87,18 +87,30 @@ mvn clean verify
 
 ### Running
 
-Run the application:
+To sign someone in, run it in the trade-imports workspace's Docker stack, beside
+the IDM stub, the INS front door and the routing proxy:
 
 ```bash
-IDM_CLIENT_SECRET=<its client secret at IDM> \
-SESSION_SEALING_KEY=$(openssl rand -base64 32) \
-mvn spring-boot:run
+tim docker up --branch feat/EUDPA-879-ins-auth-sign-in --profile idm --profile auth
 ```
 
-It does not start without `IDM_CLIENT_SECRET` and `SESSION_SEALING_KEY`, a
-32-byte AES key in Base64 that seals each session key for the session cookie.
-The other IDM settings default to the workspace stack's IDM stub on
-`localhost:3200`; `application.yml` lists them.
+The workspace's `docker/stack/AGENTS.md`, "Signing in end to end through the
+auth service", says how to sign in as its test users.
+
+To run it on its own against the stack's MongoDB and IDM stub (`tim docker up
+--profile database --profile idm` in the workspace), from this repo:
+
+```bash
+IDM_CLIENT_SECRET=stack-auth-client-secret \
+SESSION_SEALING_KEY=c3RhY2stb25seS1zZXNzaW9uLXNlYWxpbmcta2V5MzI= \
+mvn spring-boot:run -Dspring-boot.run.profiles=local
+```
+
+These are the stack's local-only values. The service does not start without
+`IDM_CLIENT_SECRET` and `SESSION_SEALING_KEY`, a 32-byte AES key in Base64 that
+seals each session key for the session cookie. The other IDM settings default to
+the stub on `localhost:3200`; `application.yml` lists them. With no IDM stub
+running, sign-in answers 502 `idm-unavailable`.
 
 ### API
 
