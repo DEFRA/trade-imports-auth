@@ -43,8 +43,8 @@ sealed interface RoleGrant {
   static RoleGrant of(IdToken token) {
     Optional<String[]> current =
         token.relationships().stream()
-            .map(entry -> entry.split(":"))
-            .filter(parts -> parts.length >= RELATIONSHIP_PARTS)
+            .map(entry -> entry.split(":", -1))
+            .filter(RoleGrant::isWellFormedRelationship)
             .filter(parts -> parts[0].equals(token.currentRelationshipId()))
             .findFirst();
     if (current.isEmpty()) {
@@ -53,8 +53,8 @@ sealed interface RoleGrant {
 
     List<String> approvedRoleNames =
         token.roles().stream()
-            .map(entry -> entry.split(":"))
-            .filter(parts -> parts.length == ROLE_PARTS)
+            .map(entry -> entry.split(":", -1))
+            .filter(RoleGrant::isWellFormedRole)
             .filter(parts -> parts[0].equals(token.currentRelationshipId()))
             .filter(parts -> parts[2].equals(APPROVED_STATUS))
             .map(parts -> parts[1])
@@ -65,6 +65,38 @@ sealed interface RoleGrant {
 
     String[] relationship = current.get();
     return new Granted(relationship[1], organisationNameOf(relationship), approvedRoleNames);
+  }
+
+  /**
+   * Counts the token's relationship and role entries that are malformed, which {@link #of} leaves
+   * out.
+   *
+   * @param token a validated ID token
+   * @return how many entries are malformed
+   */
+  static long malformedEntriesIn(IdToken token) {
+    long relationships =
+        token.relationships().stream()
+            .map(entry -> entry.split(":", -1))
+            .filter(parts -> !isWellFormedRelationship(parts))
+            .count();
+    long roles =
+        token.roles().stream()
+            .map(entry -> entry.split(":", -1))
+            .filter(parts -> !isWellFormedRole(parts))
+            .count();
+    return relationships + roles;
+  }
+
+  private static boolean isWellFormedRelationship(String[] parts) {
+    return parts.length >= RELATIONSHIP_PARTS
+        && !parts[0].isBlank()
+        && !parts[1].isBlank()
+        && !organisationNameOf(parts).isBlank();
+  }
+
+  private static boolean isWellFormedRole(String[] parts) {
+    return parts.length == ROLE_PARTS && Arrays.stream(parts).noneMatch(String::isBlank);
   }
 
   private static String organisationNameOf(String[] relationship) {

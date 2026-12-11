@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import uk.gov.defra.trade.imports.auth.idm.IdToken;
 
 class RoleGrantTest {
@@ -83,6 +85,42 @@ class RoleGrantTest {
         .isInstanceOfSatisfying(
             RoleGrant.Refused.class,
             refused -> assertThat(refused.refusal().getCode()).isEqualTo("access-refused"));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"rel-rebels::Rebels:1:Employee:1", "rel-rebels:org-rebels::1:Employee:1"})
+  void of_findsTheTokenInconsistentWhenTheCurrentRelationshipNamesABlankOrganisation(
+      String relationship) {
+    IdToken token =
+        new IdToken(
+            "sub-luke",
+            "Luke",
+            "Skywalker",
+            "rel-rebels",
+            List.of(relationship),
+            List.of("rel-rebels:Notifier:3"));
+
+    assertThat(RoleGrant.of(token))
+        .isInstanceOfSatisfying(
+            RoleGrant.Refused.class,
+            refused -> assertThat(refused.refusal().getCode()).isEqualTo("sign-in-inconsistent"));
+  }
+
+  @Test
+  void malformedEntriesIn_countsEveryMalformedRelationshipAndRoleEntry() {
+    IdToken token =
+        new IdToken(
+            "sub-luke",
+            "Luke",
+            "Skywalker",
+            "rel-rebels",
+            List.of(
+                "rel-rebels:org-rebels:Rebels:1:Employee:1",
+                "rel-jedi:org-jedi",
+                "rel-empire::Empire:1:Employee:1"),
+            List.of("rel-rebels:Notifier:3", "rel-rebels:Notifier:3:Admin", "rel-jedi::3"));
+
+    assertThat(RoleGrant.malformedEntriesIn(token)).isEqualTo(4);
   }
 
   @Test

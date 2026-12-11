@@ -98,6 +98,13 @@ public class SignInService {
     refuseUnboundOrIdmError(signInRef, roundTrip, request);
 
     IdToken token = exchangeCode(signInRef, roundTrip, request.code());
+    long malformedEntries = RoleGrant.malformedEntriesIn(token);
+    if (malformedEntries > 0) {
+      log.warn(
+          "Sign-in {}: IDM's ID token holds {} malformed relationship or role entries, left out",
+          signInRef,
+          malformedEntries);
+    }
     return switch (RoleGrant.of(token)) {
       case RoleGrant.Refused(SignInRefusal refusal) -> throw logged(signInRef, refusal);
       case RoleGrant.Granted granted -> createSession(signInRef, roundTrip, token, granted);

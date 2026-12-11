@@ -329,11 +329,13 @@ class CompleteSignInIT extends IntegrationBase {
     assertThat(sessions.count()).isZero();
   }
 
-  @Test
-  void complete_answersIdmUnavailableWhenIdmsKeySetIsNotAKeySet() throws Exception {
+  @ParameterizedTest
+  @ValueSource(strings = {"not a key set", "", "{\"keys\":[]}"})
+  void complete_answersIdmUnavailableWhenIdmsKeySetHoldsNoUsableKey(String keySet)
+      throws Exception {
     Begun begun = beginSignIn();
     idm.answerCode(CODE, IdmStub.lukeAtRebels(begun.roundTrip().nonce()).build());
-    idm.serveKeysBody("not a key set");
+    idm.serveKeysBody(keySet);
 
     expectRefusal(completeWithCode(begun), 502, "idm-unavailable");
   }
@@ -346,24 +348,45 @@ class CompleteSignInIT extends IntegrationBase {
     expectRefusal(completeWithCode(begun), 422, "sign-in-refused");
   }
 
-  @Test
-  void complete_answersSignInRefusedWhenTheRolesClaimIsNotAList() throws Exception {
+  @ParameterizedTest
+  @ValueSource(strings = {"relationships", "roles"})
+  void complete_answersSignInRefusedWhenAListClaimIsNotAList(String claim) throws Exception {
     Begun begun = beginSignIn();
     idm.answerCode(
         CODE,
-        IdmStub.lukeAtRebels(begun.roundTrip().nonce())
-            .claim("roles", "rel-rebels:Notifier:3")
-            .build());
+        IdmStub.lukeAtRebels(begun.roundTrip().nonce()).claim(claim, "rel-rebels:x:3").build());
 
     expectRefusal(completeWithCode(begun), 422, "sign-in-refused");
   }
 
-  @Test
-  void complete_answersSignInRefusedWhenTheIdTokenNamesNoFirstName() throws Exception {
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "sub",
+        "aud",
+        "exp",
+        "nonce",
+        "firstName",
+        "lastName",
+        "currentRelationshipId",
+        "relationships",
+        "roles"
+      })
+  void complete_answersSignInRefusedAndCreatesNoSessionWhenTheIdTokenLacksAClaim(String claim)
+      throws Exception {
     Begun begun = beginSignIn();
-    idm.answerCode(
-        CODE,
-        IdmStub.lukeAtRebels(begun.roundTrip().nonce()).claim("firstName", null).build());
+    idm.answerCode(CODE, IdmStub.lukeAtRebels(begun.roundTrip().nonce()).claim(claim, null).build());
+
+    expectRefusal(completeWithCode(begun), 422, "sign-in-refused");
+    assertThat(sessions.count()).isZero();
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"sub", "firstName", "lastName", "currentRelationshipId"})
+  void complete_answersSignInRefusedAndCreatesNoSessionWhenANamingClaimIsBlank(String claim)
+      throws Exception {
+    Begun begun = beginSignIn();
+    idm.answerCode(CODE, IdmStub.lukeAtRebels(begun.roundTrip().nonce()).claim(claim, " ").build());
 
     expectRefusal(completeWithCode(begun), 422, "sign-in-refused");
     assertThat(sessions.count()).isZero();

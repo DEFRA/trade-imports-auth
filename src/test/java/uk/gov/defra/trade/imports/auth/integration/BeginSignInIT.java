@@ -188,12 +188,17 @@ class BeginSignInIT extends IntegrationBase {
     expectIdmUnavailableAndNothingKept();
   }
 
-  @Test
-  void begin_answersIdmUnavailableAndKeepsNothingWhenIdmsDiscoveryDocumentHasNoIssuer()
-      throws Exception {
-    idm.serveDiscoveryBody(
-        "{\"authorization_endpoint\":\"http://idm.test/authorize\","
-            + "\"token_endpoint\":\"http://idm.test/token\",\"jwks_uri\":\"http://idm.test/keys\"}");
+  @ParameterizedTest
+  @ValueSource(strings = {"issuer", "authorization_endpoint", "token_endpoint", "jwks_uri"})
+  void begin_answersIdmUnavailableAndKeepsNothingWhenIdmsDiscoveryDocumentLacksAValue(
+      String missing) throws Exception {
+    Map<String, String> document = new LinkedHashMap<>();
+    document.put("issuer", "http://idm.test");
+    document.put("authorization_endpoint", "http://idm.test/authorize");
+    document.put("token_endpoint", "http://idm.test/token");
+    document.put("jwks_uri", "http://idm.test/keys");
+    document.remove(missing);
+    idm.serveDiscoveryBody(objectMapper.writeValueAsString(document));
 
     expectIdmUnavailableAndNothingKept();
   }

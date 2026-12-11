@@ -98,17 +98,20 @@ paths:
           sent an error instead of a code, IDM refused the code, or IDM answered
           with an ID token that fails validation (no ID token, a bad signature,
           another issuer or audience, expired, another nonce, a claim of the wrong
-          type, or no `sub`, `firstName`, `lastName` or `currentRelationshipId`). The
-          round trip is used up.
+          type, a missing or blank `sub`, `firstName`, `lastName` or
+          `currentRelationshipId`, or no `relationships` or `roles` claim). The round
+          trip is used up.
         - **422 `access-refused`:** the user has no role with status 3 at the
           organisation they signed in for. The round trip is used up and the
           tokens discarded.
         - **422 `sign-in-inconsistent`:** the token's `currentRelationshipId` is
-          not one of its `relationships`. The round trip is used up and the tokens
-          discarded.
+          not one of its well-formed `relationships`, which name the organisation's
+          id and name. The round trip is used up and the tokens discarded.
         - **502 `idm-unavailable`:** IDM cannot be reached, fails, or serves a
-          discovery document or key set this service cannot use. The round trip is
-          used up.
+          discovery document or key set this service cannot use, such as a key set
+          with no keys. The round trip is used up.
+
+        Malformed `relationships` and `roles` entries are left out, and logged.
 
         No refusal creates a session record.
       operationId: complete-sign-in

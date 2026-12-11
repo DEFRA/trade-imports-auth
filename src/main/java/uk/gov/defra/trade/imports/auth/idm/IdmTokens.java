@@ -3,7 +3,7 @@ package uk.gov.defra.trade.imports.auth.idm;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.nimbusds.jose.JOSEException;
 import com.nimbusds.jose.JWSAlgorithm;
-import com.nimbusds.jose.jwk.source.ImmutableJWKSet;
+import com.nimbusds.jose.jwk.source.JWKSource;
 import com.nimbusds.jose.proc.BadJOSEException;
 import com.nimbusds.jose.proc.JWSVerificationKeySelector;
 import com.nimbusds.jose.proc.SecurityContext;
@@ -11,7 +11,6 @@ import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.proc.DefaultJWTClaimsVerifier;
 import com.nimbusds.jwt.proc.DefaultJWTProcessor;
 import java.text.ParseException;
-import java.util.List;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
@@ -35,8 +34,8 @@ public class IdmTokens {
 
   /**
    * Exchanges the code and validates the ID token: its signature against IDM's published keys,
-   * issuer, audience, expiry and nonce, and that it names the user and their current
-   * relationship.
+   * issuer, audience, expiry and nonce; that it names the user and their current relationship,
+   * none of them blank; and that it holds a relationships and a roles claim.
    *
    * @param discovery IDM's discovery document
    * @param code the code IDM sent to the callback
@@ -44,8 +43,7 @@ public class IdmTokens {
    * @param nonce the nonce the sign-in sent
    * @return the ID token's claims
    * @throws IdmRefusedSignIn when IDM refuses the code, or the ID token is not valid
-   * @throws IdmUnavailable when IDM cannot be reached, fails, or serves a key set that does not
-   *     parse
+   * @throws IdmUnavailable when IDM cannot be reached, fails, or serves no usable key set
    */
   public IdToken exchange(
       IdmDiscovery.Document discovery, String code, String codeVerifier, String nonce) {
@@ -53,15 +51,23 @@ public class IdmTokens {
     JWTClaimsSet claims = validate(discovery, idToken, nonce);
     try {
       return new IdToken(
-          claims.getSubject(),
-          claims.getStringClaim("firstName"),
-          claims.getStringClaim("lastName"),
-          claims.getStringClaim("currentRelationshipId"),
-          listClaim(claims, "relationships"),
-          listClaim(claims, "roles"));
+          textClaim(claims, "sub"),
+          textClaim(claims, "firstName"),
+          textClaim(claims, "lastName"),
+          textClaim(claims, "currentRelationshipId"),
+          claims.getStringListClaim("relationships"),
+          claims.getStringListClaim("roles"));
     } catch (ParseException e) {
       throw new IdmRefusedSignIn("IDM's ID token has a claim of the wrong type", e);
     }
+  }
+
+  private static String textClaim(JWTClaimsSet claims, String name) throws ParseException {
+    String value = claims.getStringClaim(name);
+    if (value == null || value.isBlank()) {
+      throw new IdmRefusedSignIn("IDM's ID token has a blank " + name);
+    }
+    return value;
   }
 
   private String exchangeCode(IdmDiscovery.Document discovery, String code, String codeVerifier) {
@@ -93,7 +99,7 @@ public class IdmTokens {
   }
 
   private JWTClaimsSet validate(IdmDiscovery.Document discovery, String idToken, String nonce) {
-    ImmutableJWKSet<SecurityContext> keys = new ImmutableJWKSet<>(idmKeys.keys(discovery));
+    JWKSource<SecurityContext> keys = idmKeys.source(discovery);
     try {
       DefaultJWTProcessor<SecurityContext> processor = new DefaultJWTProcessor<>();
       processor.setJWSKeySelector(new JWSVerificationKeySelector<>(JWSAlgorithm.RS256, keys));
@@ -101,15 +107,17 @@ public class IdmTokens {
           new DefaultJWTClaimsVerifier<>(
               idm.clientId(),
               new JWTClaimsSet.Builder().issuer(discovery.issuer()).claim("nonce", nonce).build(),
-              Set.of("sub", "exp", "currentRelationshipId", "firstName", "lastName")));
+              Set.of(
+                  "sub",
+                  "exp",
+                  "firstName",
+                  "lastName",
+                  "currentRelationshipId",
+                  "relationships",
+                  "roles")));
       return processor.process(idToken, null);
     } catch (ParseException | BadJOSEException | JOSEException e) {
       throw new IdmRefusedSignIn("IDM's ID token is not valid", e);
     }
-  }
-
-  private static List<String> listClaim(JWTClaimsSet claims, String name) throws ParseException {
-    List<String> values = claims.getStringListClaim(name);
-    return values == null ? List.of() : values;
   }
 }
