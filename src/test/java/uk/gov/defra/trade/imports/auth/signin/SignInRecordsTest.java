@@ -23,10 +23,24 @@ class SignInRecordsTest {
   }
 
   @Test
-  void completeSignInRequest_printsNeitherTheStateNorTheCodeNorTheBindingValue() {
+  void completeSignInRequest_printsEveryComponentWithTheStateCodeAndBindingValueRedacted() {
     String printed = new CompleteSignInRequest(STATE, CODE, null, null, BINDING).toString();
 
-    assertThat(printed).doesNotContain(STATE, CODE, BINDING);
+    assertThat(printed)
+        .isEqualTo(
+            "CompleteSignInRequest[state=<redacted>, code=<redacted>, error=null,"
+                + " errorDescription=null, bindingValue=<redacted>]");
+  }
+
+  @Test
+  void completeSignInRequest_printsIdmsErrorAndItsDescription_andNoRedactionForAMissingCodeOrBindingValue() {
+    String printed =
+        new CompleteSignInRequest(STATE, null, "access_denied", "AADB2C90091", null).toString();
+
+    assertThat(printed)
+        .isEqualTo(
+            "CompleteSignInRequest[state=<redacted>, code=null, error=access_denied,"
+                + " errorDescription=AADB2C90091, bindingValue=null]");
   }
 
   @Test

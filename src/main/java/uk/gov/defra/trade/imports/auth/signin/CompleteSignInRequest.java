@@ -30,7 +30,12 @@ public record CompleteSignInRequest(
 
   @Override
   public String toString() {
-    return "CompleteSignInRequest[state=<redacted>, code=<redacted>, error=%s, bindingValue=<redacted>]"
-        .formatted(error);
+    return "CompleteSignInRequest[state=%s, code=%s, error=%s, errorDescription=%s, bindingValue=%s]"
+        .formatted(
+            redacted(state), redacted(code), error, errorDescription, redacted(bindingValue));
+  }
+
+  private static String redacted(String secret) {
+    return secret == null ? null : "<redacted>";
   }
 }

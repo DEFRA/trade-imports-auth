@@ -109,11 +109,14 @@ public class SignInService {
   }
 
   private SignInRoundTrip useUpRoundTrip(String signInRef, String state) {
-    SignInRoundTrip roundTrip = roundTrips.deleteByState(state);
-    if (roundTrip == null) {
-      log.info("Sign-in {} not completed: no round trip matches its state", signInRef);
-      throw SignInRefusal.unknown();
-    }
+    SignInRoundTrip roundTrip =
+        roundTrips
+            .deleteByState(state)
+            .orElseThrow(
+                () -> {
+                  log.info("Sign-in {} not completed: no round trip matches its state", signInRef);
+                  return SignInRefusal.unknown();
+                });
     if (Instant.now().isAfter(roundTrip.deleteAt())) {
       log.info(
           "Sign-in {} not completed: it expired at {}", signInRef, roundTrip.deleteAt());
