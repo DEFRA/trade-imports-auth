@@ -9,13 +9,16 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
-/** IDM's OpenID Connect discovery document, kept for {@code idm.metadata-cache-ttl}. */
+/**
+ * Fetches IDM's OpenID Connect discovery document, keeping it for {@code
+ * idm.metadata-cache-ttl}.
+ */
 @Component
 @RequiredArgsConstructor
 public class IdmDiscovery {
 
   private final RestClient restClient;
-  private final IdmProperties idm;
+  private final IdmProperties idmSettings;
   private final AtomicReference<Fetched<Document>> fetched = new AtomicReference<>();
 
   /** The discovery document's values this service uses. */
@@ -34,7 +37,7 @@ public class IdmDiscovery {
    */
   public Document document() {
     Fetched<Document> known = fetched.get();
-    if (known != null && known.isFreshFor(idm.metadataCacheTtl())) {
+    if (known != null && known.isFreshFor(idmSettings.metadataCacheTtl())) {
       return known.value();
     }
     Document document = usable(fetch());
@@ -44,16 +47,17 @@ public class IdmDiscovery {
 
   private Document fetch() {
     try {
-      return restClient.get().uri(idm.discoveryUrl()).retrieve().body(Document.class);
+      return restClient.get().uri(idmSettings.discoveryUrl()).retrieve().body(Document.class);
     } catch (RestClientException e) {
       throw new IdmUnavailable(
-          "IDM's discovery document at " + idm.discoveryUrl() + " could not be fetched", e);
+          "IDM's discovery document at " + idmSettings.discoveryUrl() + " could not be fetched", e);
     }
   }
 
   private Document usable(Document document) {
     if (document == null) {
-      throw new IdmUnavailable("IDM's discovery document at " + idm.discoveryUrl() + " is empty");
+      throw new IdmUnavailable(
+          "IDM's discovery document at " + idmSettings.discoveryUrl() + " is empty");
     }
     requirePresent(document.issuer(), "issuer");
     requirePresent(document.authorizationEndpoint(), "authorization_endpoint");
@@ -65,7 +69,7 @@ public class IdmDiscovery {
   private void requirePresent(Object value, String name) {
     if (value == null || value.toString().isBlank()) {
       throw new IdmUnavailable(
-          "IDM's discovery document at " + idm.discoveryUrl() + " has no " + name);
+          "IDM's discovery document at " + idmSettings.discoveryUrl() + " has no " + name);
     }
   }
 }

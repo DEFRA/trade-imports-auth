@@ -1,43 +1,75 @@
 package uk.gov.defra.trade.imports.auth.signin;
 
-import lombok.Getter;
 import org.springframework.http.HttpStatus;
 
-/** A sign-in this service refuses to complete, with the code the front door acts on. */
-@Getter
+/** A sign-in this service refuses to complete, with its HTTP status and refusal code. */
 public class SignInRefusal extends RuntimeException {
 
-  private final HttpStatus status;
-  private final String code;
+  enum Kind {
+    UNKNOWN(HttpStatus.NOT_FOUND, "sign-in-unknown", false),
+    REFUSED(HttpStatus.UNPROCESSABLE_ENTITY, "sign-in-refused", false),
+    ACCESS_REFUSED(HttpStatus.UNPROCESSABLE_ENTITY, "access-refused", false),
+    INCONSISTENT(HttpStatus.UNPROCESSABLE_ENTITY, "sign-in-inconsistent", true);
 
-  private SignInRefusal(HttpStatus status, String code, String detail) {
+    private final HttpStatus status;
+    private final String code;
+    private final boolean idmAtFault;
+
+    Kind(HttpStatus status, String code, boolean idmAtFault) {
+      this.status = status;
+      this.code = code;
+      this.idmAtFault = idmAtFault;
+    }
+  }
+
+  private final Kind kind;
+
+  private SignInRefusal(Kind kind, String detail) {
     super(detail);
-    this.status = status;
-    this.code = code;
+    this.kind = kind;
+  }
+
+  /**
+   * The HTTP status the refusal is answered with.
+   *
+   * @return the status
+   */
+  public HttpStatus getStatus() {
+    return kind.status;
+  }
+
+  /**
+   * The refusal's code.
+   *
+   * @return the code, such as {@code sign-in-unknown}
+   */
+  public String getCode() {
+    return kind.code;
+  }
+
+  boolean isIdmAtFault() {
+    return kind.idmAtFault;
   }
 
   static SignInRefusal unknown() {
     return new SignInRefusal(
-        HttpStatus.NOT_FOUND,
-        "sign-in-unknown",
-        "No sign-in matches the state: it expired or was already used");
+        Kind.UNKNOWN, "No sign-in matches the state: it expired or was already used");
   }
 
   static SignInRefusal refused(String detail) {
-    return new SignInRefusal(HttpStatus.UNPROCESSABLE_ENTITY, "sign-in-refused", detail);
+    return new SignInRefusal(Kind.REFUSED, detail);
   }
 
   static SignInRefusal accessRefused(String relationshipId) {
     return new SignInRefusal(
-        HttpStatus.UNPROCESSABLE_ENTITY,
-        "access-refused",
-        "No approved role at relationship " + relationshipId);
+        Kind.ACCESS_REFUSED, "No approved role at relationship " + relationshipId);
   }
 
   static SignInRefusal inconsistent(String relationshipId) {
     return new SignInRefusal(
-        HttpStatus.UNPROCESSABLE_ENTITY,
-        "sign-in-inconsistent",
-        "The token's current relationship " + relationshipId + " is not one of its relationships");
+        Kind.INCONSISTENT,
+        "The token's current relationship "
+            + relationshipId
+            + " is not one of its readable relationships");
   }
 }

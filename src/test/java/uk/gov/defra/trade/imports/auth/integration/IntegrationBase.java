@@ -1,24 +1,25 @@
 package uk.gov.defra.trade.imports.auth.integration;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.testcontainers.utility.DockerImageName.parse;
 
-import java.util.List;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.junit.jupiter.api.AfterEach;
 import org.mockserver.client.MockServerClient;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import org.testcontainers.lifecycle.Startables;
 import org.testcontainers.mockserver.MockServerContainer;
 import org.testcontainers.mongodb.MongoDBContainer;
-import org.testcontainers.lifecycle.Startables;
 import org.testcontainers.utility.DockerImageName;
 
 @Slf4j
@@ -27,16 +28,9 @@ import org.testcontainers.utility.DockerImageName;
 @ActiveProfiles("integration-test")
 abstract class IntegrationBase {
 
-  private static final Logger LOGGER = LoggerFactory.getLogger(IntegrationBase.class);
-  static final List<String> SERVICES_TO_MOCK = List.of();
-  static final String IDM_DISCOVERY_PATH =
-      "/b2c_1a_signupsignin/.well-known/openid-configuration";
+  @Autowired protected MockMvc mockMvc;
 
-  @LocalServerPort
-  int port;
-
-  @Autowired
-  protected MockMvc mockMvc;
+  @Autowired protected ObjectMapper objectMapper;
 
   private MockServerClient mockServerClient;
 
@@ -55,33 +49,33 @@ abstract class IntegrationBase {
 
   @DynamicPropertySource
   static void setProperties(DynamicPropertyRegistry registry) {
-
-    // Service API urls — add entries to SERVICES_TO_MOCK to register mock endpoints
-    SERVICES_TO_MOCK.forEach(
-        service -> registry.add("%s.url".formatted(service),
-            () -> "%s/%s/".formatted(MOCK_SERVER_CONTAINER.getEndpoint(), service)));
-
     registry.add("idm.discovery-url",
-        () -> MOCK_SERVER_CONTAINER.getEndpoint() + IDM_DISCOVERY_PATH);
+        () -> MOCK_SERVER_CONTAINER.getEndpoint() + IdmStub.DISCOVERY_PATH);
+    registry.add("idm.client-id", () -> IdmStub.CLIENT_ID);
     registry.add("spring.data.mongodb.uri", MONGO_CONTAINER::getReplicaSetUrl);
     registry.add("spring.data.mongodb.ssl.enabled", () -> "false");
   }
 
-  /**
-   * The main MockServerClient to be used for stubbing out the requests that we need to be
-   * verifiable.
-   *
-   * @return the MockServerClient to be used for stubbing out external services.
-   */
   MockServerClient usingStub() {
     if (mockServerClient == null) {
       mockServerClient = new MockServerClient(MOCK_SERVER_CONTAINER.getHost(),
           MOCK_SERVER_CONTAINER.getServerPort());
-      LOGGER.info(
+      log.info(
           "You should be able to find the dashboard here : http://{}:{}/mockserver/dashboard",
           MOCK_SERVER_CONTAINER.getHost(), MOCK_SERVER_CONTAINER.getServerPort());
     }
     return mockServerClient;
+  }
+
+  JsonNode beginSignIn(String body) throws Exception {
+    String answer =
+        mockMvc
+            .perform(post("/sign-ins").contentType(MediaType.APPLICATION_JSON).content(body))
+            .andExpect(status().isCreated())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    return objectMapper.readTree(answer);
   }
 
   @AfterEach

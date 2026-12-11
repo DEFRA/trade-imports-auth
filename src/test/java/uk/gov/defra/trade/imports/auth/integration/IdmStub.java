@@ -5,6 +5,8 @@ import static org.mockserver.model.HttpResponse.response;
 import static org.mockserver.model.Parameter.param;
 import static org.mockserver.model.ParameterBody.params;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nimbusds.jose.JOSEException;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.JWSHeader;
@@ -17,23 +19,26 @@ import com.nimbusds.jwt.SignedJWT;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Date;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import org.mockserver.client.MockServerClient;
 import org.mockserver.matchers.TimeToLive;
 import org.mockserver.matchers.Times;
 import org.mockserver.model.HttpRequest;
 
-/** IDM, played by MockServer: its discovery document, its keys and its token endpoint. */
 final class IdmStub {
 
-  static final String ISSUER = "http://idm.issuer.test";
-  static final String CLIENT_ID = "trade-imports-auth-test";
+  static final String DISCOVERY_PATH = "/b2c_1a_signupsignin/.well-known/openid-configuration";
+  static final String AUTHORIZE_PATH = "/b2c_1a_signupsignin/oauth2/v2.0/authorize";
   static final String TOKEN_PATH = "/b2c_1a_signupsignin/oauth2/v2.0/token";
   static final String KEYS_PATH = "/b2c_1a_signupsignin/discovery/v2.0/keys";
+  static final String ISSUER = "http://idm.issuer.test";
+  static final String CLIENT_ID = "trade-imports-auth-test";
   private static final int OVERRIDE_PRIORITY = 10;
 
   private static final RSAKey SIGNING_KEY = newKey("idm-key-1");
-  private static final RSAKey OTHER_KEY = newKey("idm-key-1");
+  private static final RSAKey IMPOSTOR_KEY_WITH_PUBLISHED_ID = newKey(SIGNING_KEY.getKeyID());
 
   private final MockServerClient mockServer;
   private final String endpoint;
@@ -51,21 +56,31 @@ final class IdmStub {
     }
   }
 
-  /** Serves the discovery document and the signing key's JWKS. */
+  private Map<String, String> discoveryDocument() {
+    Map<String, String> document = new LinkedHashMap<>();
+    document.put("issuer", ISSUER);
+    document.put("authorization_endpoint", endpoint + AUTHORIZE_PATH);
+    document.put("token_endpoint", endpoint + TOKEN_PATH);
+    document.put("jwks_uri", endpoint + KEYS_PATH);
+    return document;
+  }
+
+  private static String json(Map<String, String> document) {
+    try {
+      return new ObjectMapper().writeValueAsString(document);
+    } catch (JsonProcessingException e) {
+      throw new IllegalStateException(e);
+    }
+  }
+
   void serveDiscoveryAndKeys() {
     mockServer
-        .when(request().withMethod("GET").withPath(IntegrationBase.IDM_DISCOVERY_PATH))
+        .when(request().withMethod("GET").withPath(DISCOVERY_PATH))
         .respond(
             response()
                 .withStatusCode(200)
                 .withHeader("Content-Type", "application/json")
-                .withBody(
-                    """
-                    {"issuer":"%s",
-                     "authorization_endpoint":"%s/b2c_1a_signupsignin/oauth2/v2.0/authorize",
-                     "token_endpoint":"%s%s",
-                     "jwks_uri":"%s%s"}"""
-                        .formatted(ISSUER, endpoint, endpoint, TOKEN_PATH, endpoint, KEYS_PATH)));
+                .withBody(json(discoveryDocument())));
     mockServer
         .when(request().withMethod("GET").withPath(KEYS_PATH))
         .respond(
@@ -75,27 +90,28 @@ final class IdmStub {
                 .withBody(new JWKSet(SIGNING_KEY.toPublicJWK()).toString()));
   }
 
-  /** Answers the discovery URL with this body in place of the working document. */
+  void serveDiscoveryWithout(String value) {
+    Map<String, String> document = discoveryDocument();
+    document.remove(value);
+    serveDiscoveryBody(json(document));
+  }
+
   void serveDiscoveryBody(String body) {
-    overriding(request().withMethod("GET").withPath(IntegrationBase.IDM_DISCOVERY_PATH), 200, body);
+    overriding(request().withMethod("GET").withPath(DISCOVERY_PATH), 200, body);
   }
 
-  /** Fails at the discovery URL, as IDM does when it is down. */
   void failDiscovery() {
-    overriding(request().withMethod("GET").withPath(IntegrationBase.IDM_DISCOVERY_PATH), 503, "");
+    overriding(request().withMethod("GET").withPath(DISCOVERY_PATH), 503, "");
   }
 
-  /** Answers the keys URI with this body in place of the signing key's JWKS. */
   void serveKeysBody(String body) {
     overriding(request().withMethod("GET").withPath(KEYS_PATH), 200, body);
   }
 
-  /** Answers every code with this token response body. */
   void answerEveryCodeWith(String body) {
     overriding(request().withMethod("POST").withPath(TOKEN_PATH), 200, body);
   }
 
-  /** Fails at the token endpoint, as IDM does when it is down. */
   void failTokenEndpoint() {
     overriding(request().withMethod("POST").withPath(TOKEN_PATH), 503, "");
   }
@@ -110,18 +126,16 @@ final class IdmStub {
                 .withBody(body));
   }
 
-  /** Answers the code with an ID token holding these claims. */
   void answerCode(String code, JWTClaimsSet claims) {
     answerCode(code, sign(claims, SIGNING_KEY));
   }
 
-  /** Answers the code with an ID token signed by a key IDM does not publish. */
-  void answerCodeSignedByAnotherKey(String code, JWTClaimsSet claims) {
-    answerCode(code, sign(claims, OTHER_KEY));
+  void answerCodeSignedByAnUnpublishedKeyUnderThePublishedKeyId(
+      String code, JWTClaimsSet claims) {
+    answerCode(code, sign(claims, IMPOSTOR_KEY_WITH_PUBLISHED_ID));
   }
 
-  /** Refuses the code, as IDM does with {@code invalid_grant}. */
-  void refuseCode(String code) {
+  void refuseCodeWithInvalidGrant(String code) {
     mockServer
         .when(request().withMethod("POST").withPath(TOKEN_PATH).withBody(params(param("code", code))))
         .respond(
@@ -143,8 +157,7 @@ final class IdmStub {
                         .formatted(idToken)));
   }
 
-  /** Luke's claims, signed in for Rebels, with the nonce his sign-in sent. */
-  static JWTClaimsSet.Builder lukeAtRebels(String nonce) {
+  static JWTClaimsSet.Builder lukeAtRebelsWithNonce(String nonce) {
     Instant now = Instant.now();
     return new JWTClaimsSet.Builder()
         .issuer(ISSUER)
@@ -169,7 +182,8 @@ final class IdmStub {
   private static String sign(JWTClaimsSet claims, RSAKey key) {
     try {
       SignedJWT jwt =
-          new SignedJWT(new JWSHeader.Builder(JWSAlgorithm.RS256).keyID(key.getKeyID()).build(), claims);
+          new SignedJWT(
+              new JWSHeader.Builder(JWSAlgorithm.RS256).keyID(key.getKeyID()).build(), claims);
       jwt.sign(new RSASSASigner(key));
       return jwt.serialize();
     } catch (JOSEException e) {

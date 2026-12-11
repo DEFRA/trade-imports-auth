@@ -27,23 +27,24 @@ public record AuthorizeRequest(
    * Builds the URL the browser is sent to.
    *
    * @param authorizationEndpoint IDM's authorize endpoint, from its discovery document
-   * @param idm this service's IDM settings; a browser-facing origin replaces the endpoint's
+   * @param idmSettings this service's IDM settings; a browser-facing origin replaces the
+   *     endpoint's
    * @return the authorize URL
    */
-  public URI urlFor(URI authorizationEndpoint, IdmProperties idm) {
+  public URI urlFor(URI authorizationEndpoint, IdmProperties idmSettings) {
     UriComponentsBuilder url = UriComponentsBuilder.fromUri(authorizationEndpoint);
-    if (idm.browserFacingOrigin() != null && !idm.browserFacingOrigin().isBlank()) {
-      URI origin = URI.create(idm.browserFacingOrigin());
-      url.scheme(origin.getScheme()).host(origin.getHost()).port(origin.getPort());
-    }
+    idmSettings
+        .browserFacingOrigin()
+        .ifPresent(
+            origin -> url.scheme(origin.getScheme()).host(origin.getHost()).port(origin.getPort()));
     Map<String, String> query = new LinkedHashMap<>();
-    query.put("client_id", idm.clientId());
-    query.put("redirect_uri", idm.redirectUrl().toString());
+    query.put("client_id", idmSettings.clientId());
+    query.put("redirect_uri", idmSettings.redirectUrl().toString());
     query.put("response_type", "code");
     query.put("response_mode", "query");
-    query.put("scope", "openid offline_access " + idm.clientId());
-    query.put("p", idm.policy());
-    query.put("serviceId", idm.serviceId());
+    query.put("scope", "openid offline_access " + idmSettings.clientId());
+    query.put("p", idmSettings.policy());
+    query.put("serviceId", idmSettings.serviceId());
     query.put("state", state);
     query.put("nonce", nonce);
     query.put("code_challenge", codeChallenge);

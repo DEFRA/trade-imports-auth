@@ -4,6 +4,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import java.net.URI;
 import java.time.Duration;
+import java.util.Optional;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.validation.annotation.Validated;
 
@@ -12,7 +13,7 @@ import org.springframework.validation.annotation.Validated;
  *
  * @param discoveryUrl IDM's OpenID Connect discovery document, as this service reaches it
  * @param browserFacingOrigin the origin the browser reaches IDM on, when it differs from the
- *     discovery document's; blank when they are the same
+ *     discovery document's
  * @param clientId this service's client id at IDM
  * @param clientSecret this service's client secret at IDM
  * @param serviceId the service IDM's roles are held for
@@ -25,10 +26,33 @@ import org.springframework.validation.annotation.Validated;
 @ConfigurationProperties(prefix = "idm")
 public record IdmProperties(
     @NotNull URI discoveryUrl,
-    String browserFacingOrigin,
+    Optional<URI> browserFacingOrigin,
     @NotBlank String clientId,
     @NotBlank String clientSecret,
     @NotBlank String serviceId,
     @NotBlank String policy,
     @NotNull URI redirectUrl,
-    @NotNull Duration metadataCacheTtl) {}
+    @NotNull Duration metadataCacheTtl) {
+
+  public IdmProperties {
+    browserFacingOrigin =
+        browserFacingOrigin == null
+            ? Optional.empty()
+            : browserFacingOrigin.filter(origin -> !origin.toString().isEmpty());
+    browserFacingOrigin.ifPresent(IdmProperties::requireAnOrigin);
+  }
+
+  private static void requireAnOrigin(URI origin) {
+    boolean hasOnlySchemeHostAndPort =
+        origin.getScheme() != null
+            && origin.getHost() != null
+            && (origin.getRawPath() == null || origin.getRawPath().isEmpty())
+            && origin.getRawQuery() == null
+            && origin.getRawFragment() == null;
+    if (!hasOnlySchemeHostAndPort) {
+      throw new IllegalArgumentException(
+          "idm.browser-facing-origin must be an origin such as https://idm.example, not "
+              + origin);
+    }
+  }
+}

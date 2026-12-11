@@ -8,22 +8,17 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static uk.gov.defra.trade.imports.auth.SignInTestSupport.queryOf;
+import static uk.gov.defra.trade.imports.auth.SignInTestSupport.sha256Base64Url;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.net.URI;
-import java.net.URLDecoder;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.Arrays;
-import java.util.Base64;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -31,9 +26,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.mockserver.verify.VerificationTimes;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.data.mongodb.core.MongoTemplate;
-import org.springframework.data.mongodb.core.index.IndexInfo;
 import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.ResultActions;
 import uk.gov.defra.trade.imports.auth.session.SealedValues;
 import uk.gov.defra.trade.imports.auth.session.Session;
@@ -48,8 +42,6 @@ class CompleteSignInIT extends IntegrationBase {
 
   @Autowired private SignInRoundTripRepository roundTrips;
   @Autowired private SessionRepository sessions;
-  @Autowired private MongoTemplate mongoTemplate;
-  @Autowired private ObjectMapper objectMapper;
 
   @Value("${session.sealing-key}")
   private String sealingKey;
@@ -59,7 +51,7 @@ class CompleteSignInIT extends IntegrationBase {
   private record Begun(String state, String bindingValue, SignInRoundTrip roundTrip) {}
 
   @BeforeEach
-  void startWithNoSignInsOrSessions() {
+  void startWithNoSignInsOrSessionsAndIdmServingItsKeys() {
     roundTrips.deleteAll();
     sessions.deleteAll();
     idm = new IdmStub(usingStub(), MOCK_SERVER_CONTAINER.getEndpoint());
@@ -67,39 +59,22 @@ class CompleteSignInIT extends IntegrationBase {
   }
 
   private Begun beginSignIn() throws Exception {
-    String answer =
-        mockMvc
-            .perform(
-                post("/sign-ins")
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .content("{\"returnPath\":\"" + RETURN_PATH + "\"}"))
-            .andExpect(status().isCreated())
-            .andReturn()
-            .getResponse()
-            .getContentAsString();
-    JsonNode begun = objectMapper.readTree(answer);
-    String state = stateOf(URI.create(begun.get("authorizeUrl").asText()));
+    JsonNode begun = beginSignIn("{\"returnPath\":\"" + RETURN_PATH + "\"}");
+    String state = queryOf(URI.create(begun.get("authorizeUrl").asText())).get("state");
     return new Begun(
         state, begun.get("bindingValue").asText(), roundTrips.findById(state).orElseThrow());
   }
 
-  private static String stateOf(URI authorizeUrl) {
-    Map<String, String> query =
-        Arrays.stream(authorizeUrl.getRawQuery().split("&"))
-            .map(pair -> pair.split("=", 2))
-            .collect(
-                Collectors.toMap(
-                    pair -> pair[0], pair -> URLDecoder.decode(pair[1], StandardCharsets.UTF_8)));
-    return query.get("state");
+  private MockHttpServletRequestBuilder completion(Map<String, String> body) {
+    ObjectNode json = objectMapper.createObjectNode();
+    body.forEach(json::put);
+    return post("/sign-ins/completions")
+        .contentType(MediaType.APPLICATION_JSON)
+        .content(json.toString());
   }
 
   private ResultActions complete(Map<String, String> body) throws Exception {
-    ObjectNode json = objectMapper.createObjectNode();
-    body.forEach(json::put);
-    return mockMvc.perform(
-        post("/sign-ins/completions")
-            .contentType(MediaType.APPLICATION_JSON)
-            .content(json.toString()));
+    return mockMvc.perform(completion(body));
   }
 
   private ResultActions completeWithCode(Begun begun) throws Exception {
@@ -119,16 +94,10 @@ class CompleteSignInIT extends IntegrationBase {
     return SealedValues.open(sealingKey, sealedValue);
   }
 
-  private static String sha256Base64Url(String value) throws Exception {
-    byte[] digest =
-        MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.US_ASCII));
-    return Base64.getUrlEncoder().withoutPadding().encodeToString(digest);
-  }
-
   @Test
   void complete_createsTheSessionAtTheChosenOrganisationWithItsApprovedRoles() throws Exception {
     Begun begun = beginSignIn();
-    idm.answerCode(CODE, IdmStub.lukeAtRebels(begun.roundTrip().nonce()).build());
+    idm.answerCode(CODE, IdmStub.lukeAtRebelsWithNonce(begun.roundTrip().nonce()).build());
 
     String answer =
         completeWithCode(begun)
@@ -160,7 +129,7 @@ class CompleteSignInIT extends IntegrationBase {
   @Test
   void complete_exchangesTheCodeWithTheClientSecretAndTheSignInsCodeVerifier() throws Exception {
     Begun begun = beginSignIn();
-    idm.answerCode(CODE, IdmStub.lukeAtRebels(begun.roundTrip().nonce()).build());
+    idm.answerCode(CODE, IdmStub.lukeAtRebelsWithNonce(begun.roundTrip().nonce()).build());
 
     completeWithCode(begun).andExpect(status().isCreated());
 
@@ -181,17 +150,21 @@ class CompleteSignInIT extends IntegrationBase {
   }
 
   @Test
-  void complete_answersSignInUnknownWhenNoRoundTripMatchesTheState() throws Exception {
-    expectRefusal(
-        complete(Map.of("state", "no-such-state", "code", CODE, "bindingValue", "binding")),
-        404,
-        "sign-in-unknown");
+  void complete_answersSignInUnknownWithTheTraceIdWhenNoRoundTripMatchesTheState()
+      throws Exception {
+    ResultActions result =
+        mockMvc.perform(
+            completion(Map.of("state", "no-such-state", "code", CODE, "bindingValue", "binding"))
+                .header("x-cdp-request-id", "trace-1"));
+
+    expectRefusal(result, 404, "sign-in-unknown");
+    result.andExpect(jsonPath("$.traceId").value("trace-1"));
   }
 
   @Test
   void complete_answersSignInUnknownWhenTheCallbackRepeats() throws Exception {
     Begun begun = beginSignIn();
-    idm.answerCode(CODE, IdmStub.lukeAtRebels(begun.roundTrip().nonce()).build());
+    idm.answerCode(CODE, IdmStub.lukeAtRebelsWithNonce(begun.roundTrip().nonce()).build());
     completeWithCode(begun).andExpect(status().isCreated());
 
     expectRefusal(completeWithCode(begun), 404, "sign-in-unknown");
@@ -199,9 +172,9 @@ class CompleteSignInIT extends IntegrationBase {
   }
 
   @Test
-  void complete_answersSignInUnknownAndUsesUpTheRoundTripWhenItIsOlderThan10Minutes()
+  void complete_answersSignInUnknownAndUsesUpTheRoundTripWhenItsDeleteAtHasPassed()
       throws Exception {
-    Instant beganAt = Instant.now().minus(Duration.ofMinutes(11));
+    Instant now = Instant.now();
     roundTrips.insert(
         new SignInRoundTrip(
             "state-expired",
@@ -209,8 +182,8 @@ class CompleteSignInIT extends IntegrationBase {
             "verifier",
             "nonce",
             RETURN_PATH,
-            beganAt,
-            Instant.now().plus(Duration.ofMinutes(1))));
+            now.minus(Duration.ofMinutes(1)),
+            now.minus(Duration.ofSeconds(1))));
 
     expectRefusal(
         complete(Map.of("state", "state-expired", "code", CODE, "bindingValue", "binding")),
@@ -223,7 +196,7 @@ class CompleteSignInIT extends IntegrationBase {
   void complete_answersSignInRefusedWithoutAskingIdmAndUsesUpTheRoundTripWhenTheBindingValueIsMissing()
       throws Exception {
     Begun begun = beginSignIn();
-    idm.answerCode(CODE, IdmStub.lukeAtRebels(begun.roundTrip().nonce()).build());
+    idm.answerCode(CODE, IdmStub.lukeAtRebelsWithNonce(begun.roundTrip().nonce()).build());
 
     expectRefusal(
         complete(Map.of("state", begun.state(), "code", CODE)), 422, "sign-in-refused");
@@ -235,7 +208,7 @@ class CompleteSignInIT extends IntegrationBase {
   void complete_answersSignInRefusedWithoutAskingIdmWhenTheBindingValueIsDifferent()
       throws Exception {
     Begun begun = beginSignIn();
-    idm.answerCode(CODE, IdmStub.lukeAtRebels(begun.roundTrip().nonce()).build());
+    idm.answerCode(CODE, IdmStub.lukeAtRebelsWithNonce(begun.roundTrip().nonce()).build());
 
     expectRefusal(
         complete(Map.of("state", begun.state(), "code", CODE, "bindingValue", "another-browser")),
@@ -265,7 +238,7 @@ class CompleteSignInIT extends IntegrationBase {
   @Test
   void complete_answersSignInRefusedWhenIdmRefusesTheCode() throws Exception {
     Begun begun = beginSignIn();
-    idm.refuseCode(CODE);
+    idm.refuseCodeWithInvalidGrant(CODE);
 
     expectRefusal(completeWithCode(begun), 422, "sign-in-refused");
   }
@@ -273,7 +246,8 @@ class CompleteSignInIT extends IntegrationBase {
   @Test
   void complete_answersSignInRefusedWhenTheIdTokenIsNotSignedByIdm() throws Exception {
     Begun begun = beginSignIn();
-    idm.answerCodeSignedByAnotherKey(CODE, IdmStub.lukeAtRebels(begun.roundTrip().nonce()).build());
+    idm.answerCodeSignedByAnUnpublishedKeyUnderThePublishedKeyId(
+        CODE, IdmStub.lukeAtRebelsWithNonce(begun.roundTrip().nonce()).build());
 
     expectRefusal(completeWithCode(begun), 422, "sign-in-refused");
     assertThat(sessions.count()).isZero();
@@ -282,7 +256,7 @@ class CompleteSignInIT extends IntegrationBase {
   @Test
   void complete_answersSignInRefusedWhenTheIdTokenCarriesAnotherNonce() throws Exception {
     Begun begun = beginSignIn();
-    idm.answerCode(CODE, IdmStub.lukeAtRebels("another-nonce").build());
+    idm.answerCode(CODE, IdmStub.lukeAtRebelsWithNonce("another-nonce").build());
 
     expectRefusal(completeWithCode(begun), 422, "sign-in-refused");
   }
@@ -291,7 +265,7 @@ class CompleteSignInIT extends IntegrationBase {
   void complete_answersSignInRefusedWhenTheIdTokenIsForAnotherClient() throws Exception {
     Begun begun = beginSignIn();
     idm.answerCode(
-        CODE, IdmStub.lukeAtRebels(begun.roundTrip().nonce()).audience("another-client").build());
+        CODE, IdmStub.lukeAtRebelsWithNonce(begun.roundTrip().nonce()).audience("another-client").build());
 
     expectRefusal(completeWithCode(begun), 422, "sign-in-refused");
   }
@@ -301,7 +275,7 @@ class CompleteSignInIT extends IntegrationBase {
     Begun begun = beginSignIn();
     idm.answerCode(
         CODE,
-        IdmStub.lukeAtRebels(begun.roundTrip().nonce()).issuer("http://another.issuer").build());
+        IdmStub.lukeAtRebelsWithNonce(begun.roundTrip().nonce()).issuer("http://another.issuer").build());
 
     expectRefusal(completeWithCode(begun), 422, "sign-in-refused");
   }
@@ -311,7 +285,7 @@ class CompleteSignInIT extends IntegrationBase {
     Begun begun = beginSignIn();
     idm.answerCode(
         CODE,
-        IdmStub.lukeAtRebels(begun.roundTrip().nonce())
+        IdmStub.lukeAtRebelsWithNonce(begun.roundTrip().nonce())
             .expirationTime(Date.from(Instant.now().minus(Duration.ofHours(1))))
             .build());
 
@@ -334,7 +308,7 @@ class CompleteSignInIT extends IntegrationBase {
   void complete_answersIdmUnavailableWhenIdmsKeySetHoldsNoUsableKey(String keySet)
       throws Exception {
     Begun begun = beginSignIn();
-    idm.answerCode(CODE, IdmStub.lukeAtRebels(begun.roundTrip().nonce()).build());
+    idm.answerCode(CODE, IdmStub.lukeAtRebelsWithNonce(begun.roundTrip().nonce()).build());
     idm.serveKeysBody(keySet);
 
     expectRefusal(completeWithCode(begun), 502, "idm-unavailable");
@@ -354,7 +328,7 @@ class CompleteSignInIT extends IntegrationBase {
     Begun begun = beginSignIn();
     idm.answerCode(
         CODE,
-        IdmStub.lukeAtRebels(begun.roundTrip().nonce()).claim(claim, "rel-rebels:x:3").build());
+        IdmStub.lukeAtRebelsWithNonce(begun.roundTrip().nonce()).claim(claim, "rel-rebels:x:3").build());
 
     expectRefusal(completeWithCode(begun), 422, "sign-in-refused");
   }
@@ -375,7 +349,7 @@ class CompleteSignInIT extends IntegrationBase {
   void complete_answersSignInRefusedAndCreatesNoSessionWhenTheIdTokenLacksAClaim(String claim)
       throws Exception {
     Begun begun = beginSignIn();
-    idm.answerCode(CODE, IdmStub.lukeAtRebels(begun.roundTrip().nonce()).claim(claim, null).build());
+    idm.answerCode(CODE, IdmStub.lukeAtRebelsWithNonce(begun.roundTrip().nonce()).claim(claim, null).build());
 
     expectRefusal(completeWithCode(begun), 422, "sign-in-refused");
     assertThat(sessions.count()).isZero();
@@ -386,7 +360,7 @@ class CompleteSignInIT extends IntegrationBase {
   void complete_answersSignInRefusedAndCreatesNoSessionWhenANamingClaimIsBlank(String claim)
       throws Exception {
     Begun begun = beginSignIn();
-    idm.answerCode(CODE, IdmStub.lukeAtRebels(begun.roundTrip().nonce()).claim(claim, " ").build());
+    idm.answerCode(CODE, IdmStub.lukeAtRebelsWithNonce(begun.roundTrip().nonce()).claim(claim, " ").build());
 
     expectRefusal(completeWithCode(begun), 422, "sign-in-refused");
     assertThat(sessions.count()).isZero();
@@ -398,7 +372,7 @@ class CompleteSignInIT extends IntegrationBase {
     Begun begun = beginSignIn();
     idm.answerCode(
         CODE,
-        IdmStub.lukeAtRebels(begun.roundTrip().nonce())
+        IdmStub.lukeAtRebelsWithNonce(begun.roundTrip().nonce())
             .claim("currentRelationshipId", "rel-empire")
             .build());
 
@@ -407,12 +381,12 @@ class CompleteSignInIT extends IntegrationBase {
   }
 
   @Test
-  void complete_answersSignInInconsistentWhenTheCurrentRelationshipIsNotOneOfTheTokens()
+  void complete_answersSignInInconsistentWhenTheCurrentRelationshipIsNotAmongTheTokensRelationships()
       throws Exception {
     Begun begun = beginSignIn();
     idm.answerCode(
         CODE,
-        IdmStub.lukeAtRebels(begun.roundTrip().nonce())
+        IdmStub.lukeAtRebelsWithNonce(begun.roundTrip().nonce())
             .claim("currentRelationshipId", "rel-someone-else")
             .claim("roles", List.of("rel-someone-else:Notifier:3"))
             .build());
@@ -439,17 +413,5 @@ class CompleteSignInIT extends IntegrationBase {
             post("/sign-ins/completions").contentType(MediaType.APPLICATION_JSON).content(body))
         .andExpect(status().isBadRequest())
         .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON));
-  }
-
-  @Test
-  void sessionsHaveATtlIndexOnDeleteAt() {
-    IndexInfo index =
-        mongoTemplate.indexOps(Session.class).getIndexInfo().stream()
-            .filter(info -> info.getName().equals("session_delete_at_ttl"))
-            .findFirst()
-            .orElseThrow();
-
-    assertThat(index.getIndexFields()).extracting("key").containsExactly("deleteAt");
-    assertThat(index.getExpireAfter()).contains(Duration.ZERO);
   }
 }

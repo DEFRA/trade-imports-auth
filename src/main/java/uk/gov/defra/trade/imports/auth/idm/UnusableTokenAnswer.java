@@ -1,13 +1,13 @@
 package uk.gov.defra.trade.imports.auth.idm;
 
-/** IDM refused the code, or answered with an ID token this service does not accept. */
-public class IdmRefusedSignIn extends RuntimeException {
+/** IDM's token endpoint answered without an ID token this service accepts. */
+public class UnusableTokenAnswer extends RuntimeException {
 
-  public IdmRefusedSignIn(String message) {
+  public UnusableTokenAnswer(String message) {
     super(message);
   }
 
-  public IdmRefusedSignIn(String message, Throwable cause) {
+  public UnusableTokenAnswer(String message, Throwable cause) {
     super(message, cause);
   }
 }

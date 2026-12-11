@@ -21,7 +21,7 @@ import org.springframework.data.mongodb.core.mapping.Document;
  * @param createdAt when the user signed in
  * @param lastSeenAt when the session was last used
  * @param absoluteExpiresAt when the session ends, however recently it was used
- * @param deleteAt when the TTL index deletes this record
+ * @param deleteAt the time after which this record may be deleted
  */
 @Document("sessions")
 public record Session(

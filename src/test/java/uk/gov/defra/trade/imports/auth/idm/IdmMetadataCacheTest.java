@@ -16,6 +16,7 @@ import com.nimbusds.jose.jwk.gen.RSAKeyGenerator;
 import java.net.URI;
 import java.time.Duration;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.ExpectedCount;
@@ -34,7 +35,7 @@ class IdmMetadataCacheTest {
   private static IdmProperties idmKeptFor(Duration lifetime) {
     return new IdmProperties(
         DISCOVERY_URL,
-        "",
+        Optional.empty(),
         "client-1",
         "client-secret-1",
         "service-1",

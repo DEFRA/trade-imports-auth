@@ -21,7 +21,7 @@ import org.springframework.web.client.RestClientException;
 public class IdmKeys {
 
   private final RestClient restClient;
-  private final IdmProperties idm;
+  private final IdmProperties idmSettings;
   private final AtomicReference<Fetched<JWKSet>> fetched = new AtomicReference<>();
 
   /**
@@ -34,7 +34,7 @@ public class IdmKeys {
    */
   public JWKSet keys(IdmDiscovery.Document discovery) {
     Fetched<JWKSet> known = fetched.get();
-    if (known != null && known.isFreshFor(idm.metadataCacheTtl())) {
+    if (known != null && known.isFreshFor(idmSettings.metadataCacheTtl())) {
       return known.value();
     }
     return fetchAndKeep(discovery);

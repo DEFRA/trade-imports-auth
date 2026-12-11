@@ -12,24 +12,17 @@ import org.springframework.stereotype.Component;
 import uk.gov.defra.trade.imports.auth.session.Session;
 import uk.gov.defra.trade.imports.auth.signin.SignInRoundTrip;
 
-/**
- * Creates the TTL indexes that delete a sign-in round trip or a session once its {@code deleteAt}
- * passes.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor
 public class ExpiryIndexes {
 
-  static final String ROUND_TRIP_INDEX_NAME = "sign_in_round_trip_delete_at_ttl";
-  static final String SESSION_INDEX_NAME = "session_delete_at_ttl";
-
   private final MongoTemplate mongoTemplate;
 
   @EventListener(ApplicationReadyEvent.class)
   public void createIndexes() {
-    createExpiryIndex(SignInRoundTrip.class, ROUND_TRIP_INDEX_NAME);
-    createExpiryIndex(Session.class, SESSION_INDEX_NAME);
+    createExpiryIndex(SignInRoundTrip.class, "sign_in_round_trip_delete_at_ttl");
+    createExpiryIndex(Session.class, "session_delete_at_ttl");
   }
 
   private void createExpiryIndex(Class<?> documentType, String indexName) {

@@ -9,7 +9,7 @@ spring:
     mongodb:
       uri: ${MONGO_URI:mongodb://localhost:27017}
       database: ${MONGO_DATABASE:trade-imports-auth}
-      auto-index-creation: true
+      auto-index-creation: false
       read-preference: ${MONGO_READ_PREFERENCE:secondary}
       write-concern: ${MONGO_WRITE_CONCERN:majority}
       connection-pool:
@@ -24,7 +24,6 @@ spring:
 
 idm:
   browser-facing-origin: http://idm.browser.test
-  client-id: trade-imports-auth-test
   client-secret: integration-test-client-secret
   service-id: service-1
   policy: b2c_1a_signupsignin
@@ -72,8 +71,6 @@ logging:
     org.mongodb.driver: ${LOGGING_LEVEL_ORG_MONGODB_DRIVER:WARN}
 
 # Actuator endpoints
-# Production: Only health endpoint exposed (secure by default)
-# Development: Use dev profile (application-local.yml) for debugging endpoints
 management:
   endpoints:
     web:

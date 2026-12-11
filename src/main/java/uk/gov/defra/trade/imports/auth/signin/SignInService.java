@@ -1,23 +1,19 @@
 package uk.gov.defra.trade.imports.auth.signin;
 
-import static org.springframework.data.mongodb.core.query.Criteria.where;
-import static org.springframework.data.mongodb.core.query.Query.query;
-
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Instant;
 import java.util.function.Supplier;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.stereotype.Service;
 import uk.gov.defra.trade.imports.auth.idm.AuthorizeRequest;
-import uk.gov.defra.trade.imports.auth.idm.IdToken;
+import uk.gov.defra.trade.imports.auth.idm.IdTokenClaims;
 import uk.gov.defra.trade.imports.auth.idm.IdmDiscovery;
 import uk.gov.defra.trade.imports.auth.idm.IdmProperties;
-import uk.gov.defra.trade.imports.auth.idm.IdmRefusedSignIn;
-import uk.gov.defra.trade.imports.auth.idm.IdmUnavailable;
 import uk.gov.defra.trade.imports.auth.idm.IdmTokens;
+import uk.gov.defra.trade.imports.auth.idm.IdmUnavailable;
+import uk.gov.defra.trade.imports.auth.idm.UnusableTokenAnswer;
 import uk.gov.defra.trade.imports.auth.session.Session;
 import uk.gov.defra.trade.imports.auth.session.SessionProperties;
 import uk.gov.defra.trade.imports.auth.session.SessionRepository;
@@ -29,17 +25,14 @@ import uk.gov.defra.trade.imports.auth.session.SessionSealer;
 @RequiredArgsConstructor
 public class SignInService {
 
-  private static final String PROVIDER = "IDM";
-
   private final SignInRoundTripRepository roundTrips;
   private final SessionRepository sessions;
-  private final MongoTemplate mongoTemplate;
   private final IdmDiscovery idmDiscovery;
   private final IdmTokens idmTokens;
   private final SessionSealer sealer;
-  private final IdmProperties idm;
-  private final SignInProperties signIn;
-  private final SessionProperties session;
+  private final IdmProperties idmSettings;
+  private final SignInProperties signInSettings;
+  private final SessionProperties sessionSettings;
 
   /**
    * Keeps a new sign-in round trip and answers with where to send the browser.
@@ -50,7 +43,7 @@ public class SignInService {
    */
   public BeginSignInResponse begin(BeginSignInRequest request) {
     String state = RandomValues.newValue();
-    String signInRef = RandomValues.sha256Base64Url(state);
+    String signInRef = Sha256.base64Url(state);
     IdmDiscovery.Document discovery = fromIdm(signInRef, "begun", idmDiscovery::document);
     String nonce = RandomValues.newValue();
     String codeVerifier = RandomValues.newValue();
@@ -60,21 +53,22 @@ public class SignInService {
     roundTrips.insert(
         new SignInRoundTrip(
             state,
-            RandomValues.sha256Base64Url(bindingValue),
+            Sha256.base64Url(bindingValue),
             codeVerifier,
             nonce,
             request.returnPath(),
             beganAt,
-            beganAt.plus(signIn.roundTripLifetime())));
+            beganAt.plus(signInSettings.roundTripLifetime())));
 
     AuthorizeRequest authorize =
         new AuthorizeRequest(
             state,
             nonce,
-            RandomValues.sha256Base64Url(codeVerifier),
+            Sha256.base64Url(codeVerifier),
             request.relationshipId(),
             request.forceReselection());
-    String authorizeUrl = authorize.urlFor(discovery.authorizationEndpoint(), idm).toString();
+    String authorizeUrl =
+        authorize.urlFor(discovery.authorizationEndpoint(), idmSettings).toString();
 
     log.info(
         "Sign-in {} begun, relationship {}, forceReselection {}",
@@ -93,36 +87,34 @@ public class SignInService {
    * @throws IdmUnavailable when IDM cannot be reached or fails; the round trip is used up
    */
   public CompleteSignInResponse complete(CompleteSignInRequest request) {
-    String signInRef = RandomValues.sha256Base64Url(request.state());
+    String signInRef = Sha256.base64Url(request.state());
     SignInRoundTrip roundTrip = useUpRoundTrip(signInRef, request.state());
     refuseUnboundOrIdmError(signInRef, roundTrip, request);
 
-    IdToken token = exchangeCode(signInRef, roundTrip, request.code());
-    long malformedEntries = RoleGrant.malformedEntriesIn(token);
-    if (malformedEntries > 0) {
-      log.warn(
-          "Sign-in {}: IDM's ID token holds {} malformed relationship or role entries, left out",
-          signInRef,
-          malformedEntries);
-    }
-    return switch (RoleGrant.of(token)) {
+    IdTokenClaims claims = exchangeCode(signInRef, roundTrip, request.code());
+    claims
+        .unreadableEntries()
+        .forEach(
+            entry ->
+                log.warn(
+                    "Sign-in {}: IDM's ID token holds an unreadable entry, left out: {}",
+                    signInRef,
+                    entry));
+    return switch (RoleGrant.of(claims)) {
       case RoleGrant.Refused(SignInRefusal refusal) -> throw logged(signInRef, refusal);
-      case RoleGrant.Granted granted -> createSession(signInRef, roundTrip, token, granted);
+      case RoleGrant.Granted granted -> createSession(signInRef, roundTrip, claims, granted);
     };
   }
 
   private SignInRoundTrip useUpRoundTrip(String signInRef, String state) {
-    SignInRoundTrip roundTrip =
-        mongoTemplate.findAndRemove(query(where("_id").is(state)), SignInRoundTrip.class);
+    SignInRoundTrip roundTrip = roundTrips.deleteByState(state);
     if (roundTrip == null) {
       log.info("Sign-in {} not completed: no round trip matches its state", signInRef);
       throw SignInRefusal.unknown();
     }
-    if (Instant.now().isAfter(roundTrip.beganAt().plus(signIn.roundTripLifetime()))) {
+    if (Instant.now().isAfter(roundTrip.deleteAt())) {
       log.info(
-          "Sign-in {} not completed: it began at {} and has expired",
-          signInRef,
-          roundTrip.beganAt());
+          "Sign-in {} not completed: it expired at {}", signInRef, roundTrip.deleteAt());
       throw SignInRefusal.unknown();
     }
     return roundTrip;
@@ -148,10 +140,10 @@ public class SignInService {
     return bindingValue != null
         && MessageDigest.isEqual(
             roundTrip.bindingValueHash().getBytes(StandardCharsets.US_ASCII),
-            RandomValues.sha256Base64Url(bindingValue).getBytes(StandardCharsets.US_ASCII));
+            Sha256.base64Url(bindingValue).getBytes(StandardCharsets.US_ASCII));
   }
 
-  private IdToken exchangeCode(String signInRef, SignInRoundTrip roundTrip, String code) {
+  private IdTokenClaims exchangeCode(String signInRef, SignInRoundTrip roundTrip, String code) {
     try {
       return fromIdm(
           signInRef,
@@ -159,7 +151,7 @@ public class SignInService {
           () ->
               idmTokens.exchange(
                   idmDiscovery.document(), code, roundTrip.codeVerifier(), roundTrip.nonce()));
-    } catch (IdmRefusedSignIn e) {
+    } catch (UnusableTokenAnswer e) {
       log.warn("Sign-in {} refused: {}", signInRef, e.getMessage(), e);
       throw SignInRefusal.refused(e.getMessage());
     }
@@ -175,7 +167,7 @@ public class SignInService {
   }
 
   private static SignInRefusal logged(String signInRef, SignInRefusal refusal) {
-    if ("sign-in-inconsistent".equals(refusal.getCode())) {
+    if (refusal.isIdmAtFault()) {
       log.error("Sign-in {} refused, {}: {}", signInRef, refusal.getCode(), refusal.getMessage());
     } else {
       log.info("Sign-in {} refused, {}: {}", signInRef, refusal.getCode(), refusal.getMessage());
@@ -184,33 +176,36 @@ public class SignInService {
   }
 
   private CompleteSignInResponse createSession(
-      String signInRef, SignInRoundTrip roundTrip, IdToken token, RoleGrant.Granted granted) {
+      String signInRef,
+      SignInRoundTrip roundTrip,
+      IdTokenClaims claims,
+      RoleGrant.Granted granted) {
     String sessionKey = RandomValues.newValue();
     String sessionRef = RandomValues.newValue();
     Instant now = Instant.now();
-    Instant absoluteExpiresAt = now.plus(session.absoluteLifetime());
+    Instant absoluteExpiresAt = now.plus(sessionSettings.absoluteLifetime());
 
     sessions.insert(
         new Session(
-            RandomValues.sha256Base64Url(sessionKey),
+            Sha256.base64Url(sessionKey),
             sessionRef,
-            token.subject(),
-            PROVIDER,
-            String.join(" ", token.firstName(), token.lastName()).strip(),
+            claims.subject(),
+            "IDM",
+            String.join(" ", claims.firstName(), claims.lastName()).strip(),
             granted.organisationId(),
             granted.organisationName(),
-            token.currentRelationshipId(),
+            claims.currentRelationshipId(),
             granted.roleNames(),
             now,
             now,
             absoluteExpiresAt,
-            absoluteExpiresAt.plus(session.deletionDelay())));
+            absoluteExpiresAt.plus(sessionSettings.deletionDelay())));
 
     log.info(
         "Sign-in {} completed: session {}, subject {}, organisation {}, roles {}",
         signInRef,
         sessionRef,
-        token.subject(),
+        claims.subject(),
         granted.organisationId(),
         granted.roleNames());
     return new CompleteSignInResponse(sealer.seal(sessionKey), roundTrip.returnPath());

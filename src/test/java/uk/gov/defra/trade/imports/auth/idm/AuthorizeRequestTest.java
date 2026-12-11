@@ -1,14 +1,12 @@
 package uk.gov.defra.trade.imports.auth.idm;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static uk.gov.defra.trade.imports.auth.SignInTestSupport.queryOf;
 
 import java.net.URI;
-import java.net.URLDecoder;
 import java.time.Duration;
-import java.nio.charset.StandardCharsets;
-import java.util.Arrays;
-import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 class AuthorizeRequestTest {
@@ -16,7 +14,12 @@ class AuthorizeRequestTest {
   private static final URI AUTHORIZATION_ENDPOINT =
       URI.create("http://host.docker.internal:3200/b2c_1a_signupsignin/oauth2/v2.0/authorize");
 
-  private static IdmProperties idmReachedOn(String browserFacingOrigin) {
+  private static IdmProperties idmSettings() {
+    return idmSettingsWithBrowserFacingOrigin(Optional.empty());
+  }
+
+  private static IdmProperties idmSettingsWithBrowserFacingOrigin(
+      Optional<URI> browserFacingOrigin) {
     return new IdmProperties(
         URI.create("http://host.docker.internal:3200/discovery"),
         browserFacingOrigin,
@@ -28,23 +31,11 @@ class AuthorizeRequestTest {
         Duration.ofMinutes(5));
   }
 
-  private static Map<String, String> queryOf(URI url) {
-    Map<String, String> query = new LinkedHashMap<>();
-    Arrays.stream(url.getRawQuery().split("&"))
-        .map(pair -> pair.split("=", 2))
-        .forEach(
-            pair ->
-                query.put(
-                    URLDecoder.decode(pair[0], StandardCharsets.UTF_8),
-                    URLDecoder.decode(pair[1], StandardCharsets.UTF_8)));
-    return query;
-  }
-
   @Test
   void urlFor_asksIdmForACodeWithPkceStateAndNonce() {
     URI url =
         new AuthorizeRequest("state-1", "nonce-1", "challenge-1", null, false)
-            .urlFor(AUTHORIZATION_ENDPOINT, idmReachedOn(""));
+            .urlFor(AUTHORIZATION_ENDPOINT, idmSettings());
 
     assertThat(url.getScheme() + "://" + url.getAuthority() + url.getPath())
         .isEqualTo(AUTHORIZATION_ENDPOINT.toString());
@@ -68,7 +59,10 @@ class AuthorizeRequestTest {
   void urlFor_movesTheEndpointToTheBrowserFacingOrigin() {
     URI url =
         new AuthorizeRequest("state-1", "nonce-1", "challenge-1", null, false)
-            .urlFor(AUTHORIZATION_ENDPOINT, idmReachedOn("http://localhost:3200"));
+            .urlFor(
+                AUTHORIZATION_ENDPOINT,
+                idmSettingsWithBrowserFacingOrigin(
+                    Optional.of(URI.create("http://localhost:3200"))));
 
     assertThat(url.getScheme() + "://" + url.getAuthority() + url.getPath())
         .isEqualTo("http://localhost:3200/b2c_1a_signupsignin/oauth2/v2.0/authorize");
@@ -80,7 +74,7 @@ class AuthorizeRequestTest {
 
     URI url =
         new AuthorizeRequest(awkward, "nonce-1", "challenge-1", awkward, false)
-            .urlFor(AUTHORIZATION_ENDPOINT, idmReachedOn(""));
+            .urlFor(AUTHORIZATION_ENDPOINT, idmSettings());
 
     assertThat(queryOf(url))
         .containsEntry("state", awkward)
@@ -92,7 +86,7 @@ class AuthorizeRequestTest {
   void urlFor_asksIdmToPreSelectTheRelationshipAndShowItsPickerAgain() {
     URI url =
         new AuthorizeRequest("state-1", "nonce-1", "challenge-1", "relationship-1", true)
-            .urlFor(AUTHORIZATION_ENDPOINT, idmReachedOn(""));
+            .urlFor(AUTHORIZATION_ENDPOINT, idmSettings());
 
     assertThat(queryOf(url))
         .containsEntry("relationshipId", "relationship-1")

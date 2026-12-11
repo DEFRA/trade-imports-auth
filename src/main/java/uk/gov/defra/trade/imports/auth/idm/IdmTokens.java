@@ -27,7 +27,7 @@ import org.springframework.web.client.RestClientException;
 public class IdmTokens {
 
   private final RestClient restClient;
-  private final IdmProperties idm;
+  private final IdmProperties idmSettings;
   private final IdmKeys idmKeys;
 
   private record TokenResponse(@JsonProperty("id_token") String idToken) {}
@@ -42,15 +42,16 @@ public class IdmTokens {
    * @param codeVerifier the sign-in's PKCE code verifier
    * @param nonce the nonce the sign-in sent
    * @return the ID token's claims
-   * @throws IdmRefusedSignIn when IDM refuses the code, or the ID token is not valid
+   * @throws UnusableTokenAnswer when IDM refuses the code, or the ID token is not valid
    * @throws IdmUnavailable when IDM cannot be reached, fails, or serves no usable key set
    */
-  public IdToken exchange(
+  public IdTokenClaims exchange(
       IdmDiscovery.Document discovery, String code, String codeVerifier, String nonce) {
     String idToken = exchangeCode(discovery, code, codeVerifier);
-    JWTClaimsSet claims = validate(discovery, idToken, nonce);
+    JWKSource<SecurityContext> signingKeys = idmKeys.source(discovery);
+    JWTClaimsSet claims = verifiedClaims(idToken, signingKeys, discovery, nonce);
     try {
-      return new IdToken(
+      return IdTokenClaims.read(
           textClaim(claims, "sub"),
           textClaim(claims, "firstName"),
           textClaim(claims, "lastName"),
@@ -58,14 +59,14 @@ public class IdmTokens {
           claims.getStringListClaim("relationships"),
           claims.getStringListClaim("roles"));
     } catch (ParseException e) {
-      throw new IdmRefusedSignIn("IDM's ID token has a claim of the wrong type", e);
+      throw new UnusableTokenAnswer("IDM's ID token has a claim of the wrong type", e);
     }
   }
 
   private static String textClaim(JWTClaimsSet claims, String name) throws ParseException {
     String value = claims.getStringClaim(name);
     if (value == null || value.isBlank()) {
-      throw new IdmRefusedSignIn("IDM's ID token has a blank " + name);
+      throw new UnusableTokenAnswer("IDM's ID token has a blank " + name);
     }
     return value;
   }
@@ -73,11 +74,11 @@ public class IdmTokens {
   private String exchangeCode(IdmDiscovery.Document discovery, String code, String codeVerifier) {
     MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
     form.add("grant_type", "authorization_code");
-    form.add("client_id", idm.clientId());
-    form.add("client_secret", idm.clientSecret());
+    form.add("client_id", idmSettings.clientId());
+    form.add("client_secret", idmSettings.clientSecret());
     form.add("code", code);
     form.add("code_verifier", codeVerifier);
-    form.add("redirect_uri", idm.redirectUrl().toString());
+    form.add("redirect_uri", idmSettings.redirectUrl().toString());
     try {
       TokenResponse response =
           restClient
@@ -88,24 +89,27 @@ public class IdmTokens {
               .retrieve()
               .body(TokenResponse.class);
       if (response == null || response.idToken() == null) {
-        throw new IdmRefusedSignIn("IDM's token response holds no ID token");
+        throw new UnusableTokenAnswer("IDM's token response holds no ID token");
       }
       return response.idToken();
     } catch (HttpClientErrorException e) {
-      throw new IdmRefusedSignIn("IDM refused the code with " + e.getStatusCode(), e);
+      throw new UnusableTokenAnswer("IDM refused the code with " + e.getStatusCode(), e);
     } catch (RestClientException e) {
       throw new IdmUnavailable("IDM's token endpoint " + discovery.tokenEndpoint() + " failed", e);
     }
   }
 
-  private JWTClaimsSet validate(IdmDiscovery.Document discovery, String idToken, String nonce) {
-    JWKSource<SecurityContext> keys = idmKeys.source(discovery);
+  private JWTClaimsSet verifiedClaims(
+      String idToken,
+      JWKSource<SecurityContext> signingKeys,
+      IdmDiscovery.Document discovery,
+      String nonce) {
     try {
       DefaultJWTProcessor<SecurityContext> processor = new DefaultJWTProcessor<>();
-      processor.setJWSKeySelector(new JWSVerificationKeySelector<>(JWSAlgorithm.RS256, keys));
+      processor.setJWSKeySelector(new JWSVerificationKeySelector<>(JWSAlgorithm.RS256, signingKeys));
       processor.setJWTClaimsSetVerifier(
           new DefaultJWTClaimsVerifier<>(
-              idm.clientId(),
+              idmSettings.clientId(),
               new JWTClaimsSet.Builder().issuer(discovery.issuer()).claim("nonce", nonce).build(),
               Set.of(
                   "sub",
@@ -117,7 +121,7 @@ public class IdmTokens {
                   "roles")));
       return processor.process(idToken, null);
     } catch (ParseException | BadJOSEException | JOSEException e) {
-      throw new IdmRefusedSignIn("IDM's ID token is not valid", e);
+      throw new UnusableTokenAnswer("IDM's ID token is not valid", e);
     }
   }
 }
