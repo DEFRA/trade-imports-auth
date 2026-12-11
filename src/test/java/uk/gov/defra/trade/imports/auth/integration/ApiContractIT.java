@@ -135,6 +135,46 @@ class ApiContractIT extends IntegrationBase {
         .isEqualTo(byPathAndMethod(lockedContract(), headers));
   }
 
+  @Test
+  @SuppressWarnings("unchecked")
+  void liveApiDocsDescribeEachErrorAnswerWithTheLockedSchema() throws Exception {
+    Function<Map<String, Object>, Map<String, Object>> errorSchemas =
+        operation -> {
+          Map<String, Object> schemas = new TreeMap<>();
+          ((Map<String, Object>) operation.get("responses"))
+              .forEach(
+                  (code, response) -> {
+                    if (code.startsWith("4") || code.startsWith("5")) {
+                      Map<String, Object> content =
+                          (Map<String, Object>) ((Map<String, Object>) response).get("content");
+                      content.forEach(
+                          (mediaType, media) ->
+                              schemas.put(
+                                  code + " " + mediaType,
+                                  ((Map<String, Object>) ((Map<String, Object>) media).get("schema"))
+                                      .get("$ref")));
+                    }
+                  });
+          return schemas;
+        };
+
+    assertThat(byPathAndMethod(liveApiDocs(), errorSchemas))
+        .isEqualTo(byPathAndMethod(lockedContract(), errorSchemas));
+  }
+
+  @Test
+  @SuppressWarnings("unchecked")
+  void liveApiDocsHaveTheLockedRefusalCodes() throws Exception {
+    Function<Map<String, Object>, Set<String>> codes =
+        doc ->
+            new TreeSet<>(
+                (List<String>)
+                    mapAt(doc, "components", "schemas", "Problem", "properties", "code")
+                        .get("enum"));
+
+    assertThat(codes.apply(liveApiDocs())).isEqualTo(codes.apply(lockedContract()));
+  }
+
   @ParameterizedTest
   @ValueSource(
       strings = {
@@ -142,7 +182,8 @@ class ApiContractIT extends IntegrationBase {
         "BeginSignInResponse",
         "CompleteSignInRequest",
         "CompleteSignInResponse",
-        "SessionCheckResponse"
+        "SessionCheckResponse",
+        "Problem"
       })
   void liveApiDocsHaveTheLockedPropertyNames(String schema) throws Exception {
     Set<String> live =
@@ -161,7 +202,8 @@ class ApiContractIT extends IntegrationBase {
         "BeginSignInResponse",
         "CompleteSignInRequest",
         "CompleteSignInResponse",
-        "SessionCheckResponse"
+        "SessionCheckResponse",
+        "Problem"
       })
   void liveApiDocsHaveTheLockedRequiredProperties(String schema) throws Exception {
     assertThat(requiredOf(liveApiDocs(), schema)).isEqualTo(requiredOf(lockedContract(), schema));

@@ -8,12 +8,12 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import uk.gov.defra.trade.imports.auth.exceptions.Problem;
 
 /** Signing a user in through IDM, for the INS front door. */
 @RestController
@@ -40,14 +40,14 @@ public class SignInController {
             content =
                 @Content(
                     mediaType = PROBLEM_JSON,
-                    schema = @Schema(implementation = ProblemDetail.class))),
+                    schema = @Schema(implementation = Problem.class))),
         @ApiResponse(
             responseCode = "502",
             description = "idm-unavailable",
             content =
                 @Content(
                     mediaType = PROBLEM_JSON,
-                    schema = @Schema(implementation = ProblemDetail.class)))
+                    schema = @Schema(implementation = Problem.class)))
       })
   public BeginSignInResponse begin(@Valid @RequestBody BeginSignInRequest request) {
     return signInService.begin(request);
@@ -67,28 +67,28 @@ public class SignInController {
             content =
                 @Content(
                     mediaType = PROBLEM_JSON,
-                    schema = @Schema(implementation = ProblemDetail.class))),
+                    schema = @Schema(implementation = Problem.class))),
         @ApiResponse(
             responseCode = "404",
             description = "sign-in-unknown",
             content =
                 @Content(
                     mediaType = PROBLEM_JSON,
-                    schema = @Schema(implementation = ProblemDetail.class))),
+                    schema = @Schema(implementation = Problem.class))),
         @ApiResponse(
             responseCode = "422",
             description = "sign-in-refused, access-refused or sign-in-inconsistent",
             content =
                 @Content(
                     mediaType = PROBLEM_JSON,
-                    schema = @Schema(implementation = ProblemDetail.class))),
+                    schema = @Schema(implementation = Problem.class))),
         @ApiResponse(
             responseCode = "502",
             description = "idm-unavailable",
             content =
                 @Content(
                     mediaType = PROBLEM_JSON,
-                    schema = @Schema(implementation = ProblemDetail.class)))
+                    schema = @Schema(implementation = Problem.class)))
       })
   public CompleteSignInResponse complete(@Valid @RequestBody CompleteSignInRequest request) {
     return signInService.complete(request);

@@ -6,11 +6,11 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import uk.gov.defra.trade.imports.auth.exceptions.Problem;
 
 /** Checking a session, for a journey frontend serving a page. */
 @RestController
@@ -35,14 +35,14 @@ public class SessionCheckController {
             content =
                 @Content(
                     mediaType = PROBLEM_JSON,
-                    schema = @Schema(implementation = ProblemDetail.class))),
+                    schema = @Schema(implementation = Problem.class))),
         @ApiResponse(
             responseCode = "401",
             description = "session-unknown or session-expired",
             content =
                 @Content(
                     mediaType = PROBLEM_JSON,
-                    schema = @Schema(implementation = ProblemDetail.class)))
+                    schema = @Schema(implementation = Problem.class)))
       })
   public SessionCheckResponse check(
       @RequestHeader("Ins-Session-Token") String sessionToken,
