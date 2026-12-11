@@ -46,9 +46,9 @@ public class SessionCheckController {
       })
   public SessionCheckResponse check(
       @RequestHeader("Ins-Session-Token") String sessionToken,
-      @RequestHeader(name = "Sec-Fetch-Site", required = false) String fetchSite,
-      @RequestHeader(name = "Sec-Fetch-Mode", required = false) String fetchMode,
-      @RequestHeader(name = "Sec-Fetch-Dest", required = false) String fetchDest,
+      @RequestHeader(name = "Ins-Browser-Fetch-Site", required = false) String fetchSite,
+      @RequestHeader(name = "Ins-Browser-Fetch-Mode", required = false) String fetchMode,
+      @RequestHeader(name = "Ins-Browser-Fetch-Dest", required = false) String fetchDest,
       @RequestHeader(name = "Ins-Browser-Accept", required = false) String browserAccept) {
     return sessionCheckService.check(
         sessionToken, new BrowserRequest(fetchSite, fetchMode, fetchDest, browserAccept));

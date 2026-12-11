@@ -133,7 +133,8 @@ running, sign-in answers 502 `idm-unavailable`.
   with `401 session-unknown` or `session-expired`. A session ends once unused for
   `SESSION_IDLE_LIFETIME` (30 minutes by default), or `SESSION_ABSOLUTE_LIFETIME`
   (8 hours) after sign-in. Only the user's own page load, as the browser's
-  `Sec-Fetch-*` headers and `Ins-Browser-Accept` show it, moves `lastSeenAt` on.
+  `Sec-Fetch-*` and `Accept` headers show it, passed on as `Ins-Browser-Fetch-Site`,
+  `-Mode`, `-Dest` and `Ins-Browser-Accept`, moves `lastSeenAt` on.
 
 [`docs/openapi/api-contract.locked.yaml`](docs/openapi/api-contract.locked.yaml)
 describes the API, and is the contract the INS front door and journey frontends

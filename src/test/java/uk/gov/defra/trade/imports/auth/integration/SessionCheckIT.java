@@ -68,9 +68,9 @@ class SessionCheckIT extends IntegrationBase {
 
   private static MockHttpServletRequestBuilder ownPageLoad(MockHttpServletRequestBuilder check) {
     return check
-        .header("Sec-Fetch-Site", "same-origin")
-        .header("Sec-Fetch-Mode", "navigate")
-        .header("Sec-Fetch-Dest", "document")
+        .header("Ins-Browser-Fetch-Site", "same-origin")
+        .header("Ins-Browser-Fetch-Mode", "navigate")
+        .header("Ins-Browser-Fetch-Dest", "document")
         .header("Ins-Browser-Accept", BROWSER_ACCEPT);
   }
 
@@ -117,9 +117,9 @@ class SessionCheckIT extends IntegrationBase {
     mockMvc
         .perform(
             checkFor(sealer.seal(SESSION_KEY))
-                .header("Sec-Fetch-Site", "same-origin")
-                .header("Sec-Fetch-Mode", "cors")
-                .header("Sec-Fetch-Dest", "empty")
+                .header("Ins-Browser-Fetch-Site", "same-origin")
+                .header("Ins-Browser-Fetch-Mode", "cors")
+                .header("Ins-Browser-Fetch-Dest", "empty")
                 .header("Ins-Browser-Accept", "application/json"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.lastSeenAt").value(lastSeenAt.toString()));
@@ -132,7 +132,7 @@ class SessionCheckIT extends IntegrationBase {
     Instant lastSeenAt = keepLiveSessionLastSeen(Duration.ofMinutes(4)).lastSeenAt();
 
     mockMvc
-        .perform(ownPageLoad(checkFor(sealer.seal(SESSION_KEY))).header("Sec-Fetch-Site", "cross-site"))
+        .perform(ownPageLoad(checkFor(sealer.seal(SESSION_KEY))).header("Ins-Browser-Fetch-Site", "cross-site"))
         .andExpect(status().isOk());
 
     assertThat(storedLastSeenAt()).isEqualTo(lastSeenAt);

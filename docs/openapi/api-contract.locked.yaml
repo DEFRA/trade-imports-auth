@@ -165,8 +165,12 @@ paths:
       description: |
         A journey frontend serving a page checks the session its session cookie
         names. It sends the cookie's sealed value in `Ins-Session-Token`, and
-        passes on the browser's `Sec-Fetch-Site`, `Sec-Fetch-Mode` and
-        `Sec-Fetch-Dest`, and its `Accept` as `Ins-Browser-Accept`.
+        passes on the browser's `Sec-Fetch-Site`, `Sec-Fetch-Mode`,
+        `Sec-Fetch-Dest` and `Accept` as `Ins-Browser-Fetch-Site`,
+        `Ins-Browser-Fetch-Mode`, `Ins-Browser-Fetch-Dest` and
+        `Ins-Browser-Accept`. Not under the browser's names: a caller's own
+        HTTP client sets `Sec-Fetch-*` for its own request, and Node's `fetch`
+        sends `Sec-Fetch-Mode: cors` whatever it is given.
 
         A session is live until it has gone unused for 30 minutes, or 8 hours
         after sign-in, whichever comes first. A live session is answered with
@@ -192,19 +196,19 @@ paths:
           description: The session cookie's sealed value. A secret.
           schema:
             type: string
-        - name: Sec-Fetch-Site
+        - name: Ins-Browser-Fetch-Site
           in: header
           required: false
           description: The browser's `Sec-Fetch-Site`.
           schema:
             type: string
-        - name: Sec-Fetch-Mode
+        - name: Ins-Browser-Fetch-Mode
           in: header
           required: false
           description: The browser's `Sec-Fetch-Mode`.
           schema:
             type: string
-        - name: Sec-Fetch-Dest
+        - name: Ins-Browser-Fetch-Dest
           in: header
           required: false
           description: The browser's `Sec-Fetch-Dest`.
