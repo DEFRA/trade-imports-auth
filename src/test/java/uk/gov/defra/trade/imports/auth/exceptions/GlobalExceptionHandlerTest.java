@@ -21,145 +21,104 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 
 class GlobalExceptionHandlerTest {
 
-    private GlobalExceptionHandler exceptionHandler;
+  private GlobalExceptionHandler exceptionHandler;
 
-    @BeforeEach
-    void setUp() {
-        exceptionHandler = new GlobalExceptionHandler();
-        MDC.clear();
+  @BeforeEach
+  void setUp() {
+    exceptionHandler = new GlobalExceptionHandler();
+    MDC.clear();
+  }
+
+  @AfterEach
+  void tearDown() {
+    MDC.clear();
+  }
+
+  @Test
+  void handleValidationException_shouldReturnBadRequestWithFieldErrors() {
+    MDC.put("trace.id", "test-trace-123");
+    MethodArgumentNotValidException exception =
+        validationExceptionWith(
+            new FieldError("beginSignInRequest", "returnPath", "must not be blank"),
+            new FieldError("completeSignInRequest", "state", "must not be blank"));
+
+    ProblemDetail problemDetail = exceptionHandler.handleValidationException(exception);
+
+    assertThat(problemDetail.getStatus()).isEqualTo(HttpStatus.BAD_REQUEST.value());
+    assertThat(problemDetail.getTitle()).isEqualTo("Validation Error");
+    assertThat(problemDetail.getDetail()).isEqualTo("Validation failed for one or more fields");
+    assertThat(problemDetail.getType())
+        .isEqualTo(URI.create("https://api.cdp.defra.cloud/problems/validation-error"));
+    assertThat(problemDetail.getProperties())
+        .containsEntry("traceId", "test-trace-123")
+        .containsEntry(
+            "errors", Map.of("returnPath", "must not be blank", "state", "must not be blank"));
+  }
+
+  @Test
+  void handleValidationException_shouldOmitTraceId_whenMdcHasNone() {
+    MethodArgumentNotValidException exception =
+        validationExceptionWith(
+            new FieldError("beginSignInRequest", "returnPath", "must not be blank"));
+
+    ProblemDetail problemDetail = exceptionHandler.handleValidationException(exception);
+
+    assertThat(problemDetail.getStatus()).isEqualTo(HttpStatus.BAD_REQUEST.value());
+    assertThat(problemDetail.getProperties()).containsOnlyKeys("errors");
+  }
+
+  @Test
+  void handleException_shouldReturnInternalServerError_forRuntimeException() {
+    MDC.put("trace.id", "test-trace-999");
+    RuntimeException exception = new RuntimeException("Unexpected failure");
+
+    ProblemDetail problemDetail = exceptionHandler.handleException(exception);
+
+    assertThat(problemDetail.getStatus()).isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR.value());
+    assertThat(problemDetail.getTitle()).isEqualTo("Internal Server Error");
+    assertThat(problemDetail.getDetail())
+        .isEqualTo("An unexpected error occurred. Please try again later.");
+    assertThat(problemDetail.getType())
+        .isEqualTo(URI.create("https://api.cdp.defra.cloud/problems/internal-error"));
+    assertThat(problemDetail.getProperties()).containsEntry("traceId", "test-trace-999");
+  }
+
+  @Test
+  void handleException_shouldReturnInternalServerError_forIllegalStateException() {
+    IllegalStateException exception = new IllegalStateException("Invalid state");
+
+    ProblemDetail problemDetail = exceptionHandler.handleException(exception);
+
+    assertThat(problemDetail.getStatus()).isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR.value());
+  }
+
+  @Test
+  void handleException_shouldReturnInternalServerError_forIllegalArgumentException() {
+    IllegalArgumentException exception = new IllegalArgumentException("Invalid argument");
+
+    ProblemDetail problemDetail = exceptionHandler.handleException(exception);
+
+    assertThat(problemDetail.getStatus()).isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR.value());
+  }
+
+  @Test
+  void handleException_shouldOmitTraceId_whenMdcHasNone() {
+    RuntimeException exception = new RuntimeException("Error");
+
+    ProblemDetail problemDetail = exceptionHandler.handleException(exception);
+
+    assertThat(problemDetail.getStatus()).isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR.value());
+    assertThat(problemDetail.getProperties()).isNull();
+  }
+
+  private MethodArgumentNotValidException validationExceptionWith(FieldError... fieldErrors) {
+    try {
+      Method anyMethod = getClass().getDeclaredMethod("setUp");
+      BindingResult bindingResult = mock(BindingResult.class);
+      when(bindingResult.getFieldErrors()).thenReturn(List.of(fieldErrors));
+      return new MethodArgumentNotValidException(new MethodParameter(anyMethod, -1), bindingResult);
+    } catch (NoSuchMethodException e) {
+      throw new IllegalStateException(e);
     }
-
-    @AfterEach
-    void tearDown() {
-        MDC.clear();
-    }
-
-    @Test
-    void handleValidationException_shouldReturnBadRequestWithFieldErrors() {
-        // Given
-        String traceId = "test-trace-123";
-        MDC.put("trace.id", traceId);
-
-        MethodArgumentNotValidException exception = createValidationException(
-            new FieldError("notification", "origin", "must not be null"),
-            new FieldError("notification", "commodity", "must not be blank")
-        );
-
-        // When
-        ProblemDetail problemDetail = exceptionHandler.handleValidationException(exception);
-
-        // Then
-        assertThat(problemDetail).isNotNull();
-        assertThat(problemDetail.getStatus()).isEqualTo(HttpStatus.BAD_REQUEST.value());
-        assertThat(problemDetail.getTitle()).isEqualTo("Validation Error");
-        assertThat(problemDetail.getDetail()).isEqualTo("Validation failed for one or more fields");
-        assertThat(problemDetail.getType()).isEqualTo(URI.create("https://api.cdp.defra.cloud/problems/validation-error"));
-        assertThat(problemDetail.getProperties()).containsKey("traceId");
-        assertThat(problemDetail.getProperties().get("traceId")).isEqualTo(traceId);
-
-        @SuppressWarnings("unchecked")
-        Map<String, String> errors = (Map<String, String>) problemDetail.getProperties().get("errors");
-        assertThat(errors).hasSize(2);
-        assertThat(errors.get("origin")).isEqualTo("must not be null");
-        assertThat(errors.get("commodity")).isEqualTo("must not be blank");
-    }
-
-    @Test
-    void handleValidationException_shouldHandleNullTraceId() {
-        // Given - no trace ID in MDC
-        MethodArgumentNotValidException exception = createValidationException(
-            new FieldError("notification", "origin", "must not be null")
-        );
-
-        // When
-        ProblemDetail problemDetail = exceptionHandler.handleValidationException(exception);
-
-        // Then
-        assertThat(problemDetail).isNotNull();
-        assertThat(problemDetail.getStatus()).isEqualTo(HttpStatus.BAD_REQUEST.value());
-        // When traceId is null, the property is never set, so properties may be null or not contain traceId
-        Map<String, Object> properties = problemDetail.getProperties();
-        if (properties != null) {
-            assertThat(properties).doesNotContainKey("traceId");
-        }
-    }
-
-    @Test
-    void handleException_shouldReturnInternalServerError_forRuntimeException() {
-        // Given
-        String traceId = "test-trace-999";
-        MDC.put("trace.id", traceId);
-        RuntimeException exception = new RuntimeException("Unexpected database error");
-
-        // When
-        ProblemDetail problemDetail = exceptionHandler.handleException(exception);
-
-        // Then
-        assertThat(problemDetail).isNotNull();
-        assertThat(problemDetail.getStatus()).isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR.value());
-        assertThat(problemDetail.getTitle()).isEqualTo("Internal Server Error");
-        assertThat(problemDetail.getDetail()).isEqualTo("An unexpected error occurred. Please try again later.");
-        assertThat(problemDetail.getType()).isEqualTo(URI.create("https://api.cdp.defra.cloud/problems/internal-error"));
-        assertThat(problemDetail.getProperties()).containsKey("traceId");
-        assertThat(problemDetail.getProperties().get("traceId")).isEqualTo(traceId);
-    }
-
-    @Test
-    void handleException_shouldReturnInternalServerError_forIllegalStateException() {
-        // Given
-        IllegalStateException exception = new IllegalStateException("Invalid state");
-
-        // When
-        ProblemDetail problemDetail = exceptionHandler.handleException(exception);
-
-        // Then
-        assertThat(problemDetail).isNotNull();
-        assertThat(problemDetail.getStatus()).isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR.value());
-    }
-
-    @Test
-    void handleException_shouldReturnInternalServerError_forIllegalArgumentException() {
-        // Given
-        IllegalArgumentException exception = new IllegalArgumentException("Invalid argument");
-
-        // When
-        ProblemDetail problemDetail = exceptionHandler.handleException(exception);
-
-        // Then
-        assertThat(problemDetail).isNotNull();
-        assertThat(problemDetail.getStatus()).isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR.value());
-    }
-
-    @Test
-    void handleException_shouldHandleNullTraceId() {
-        // Given - no trace ID in MDC
-        RuntimeException exception = new RuntimeException("Error");
-
-        // When
-        ProblemDetail problemDetail = exceptionHandler.handleException(exception);
-
-        // Then
-        assertThat(problemDetail).isNotNull();
-        assertThat(problemDetail.getStatus()).isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR.value());
-        // When traceId is null, the property is never set, so properties may be null or not contain traceId
-        Map<String, Object> properties = problemDetail.getProperties();
-        if (properties != null) {
-            assertThat(properties).doesNotContainKey("traceId");
-        }
-    }
-
-    private MethodArgumentNotValidException createValidationException(FieldError... fieldErrors) {
-        try {
-            // Create a real MethodParameter with an actual method to avoid NullPointerException
-            Method testMethod = this.getClass().getDeclaredMethod("setUp");
-            MethodParameter methodParameter = new MethodParameter(testMethod, -1);
-
-            BindingResult bindingResult = mock(BindingResult.class);
-            when(bindingResult.getFieldErrors()).thenReturn(List.of(fieldErrors));
-
-            return new MethodArgumentNotValidException(methodParameter, bindingResult);
-        } catch (NoSuchMethodException e) {
-            throw new RuntimeException("Failed to create test MethodParameter", e);
-        }
-    }
+  }
 }

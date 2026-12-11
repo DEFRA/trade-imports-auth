@@ -1,8 +1,12 @@
 package uk.gov.defra.trade.imports.auth.exceptions;
 
+import java.net.URI;
+import java.util.HashMap;
+import java.util.Map;
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.MDC;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.FieldError;
@@ -12,149 +16,77 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import uk.gov.defra.trade.imports.auth.idm.IdmUnavailable;
 import uk.gov.defra.trade.imports.auth.signin.SignInRefusal;
 
-import java.net.URI;
-import java.util.HashMap;
-import java.util.Map;
-
-/**
- * Global exception handler for REST API error responses.
- * <p>
- * Uses Spring 6 ProblemDetail (RFC 7807) for standardized error responses. Includes request trace
- * ID in error responses for log correlation.
- * <p>
- * CDP Compliance: - Structured error responses with trace ID - Proper HTTP status codes (400,
- * 500) - Validation errors with field-level details - Logs errors with trace ID for
- * troubleshooting
- */
+/** Answers each error as an RFC 9457 problem, carrying the request's trace id when it has one. */
 @RestControllerAdvice
 @Slf4j
 public class GlobalExceptionHandler {
 
   private static final String MDC_TRACE_ID = "trace.id";
 
-  /**
-   * Handle validation errors (400 Bad Request).
-   */
   @ExceptionHandler(MethodArgumentNotValidException.class)
   public ProblemDetail handleValidationException(MethodArgumentNotValidException ex) {
-    String traceId = MDC.get(MDC_TRACE_ID);
-    log.warn("Validation error (trace: {}): {}", traceId, ex.getMessage());
+    log.warn("Validation error (trace: {})", MDC.get(MDC_TRACE_ID), ex);
 
-    ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(
-        HttpStatus.BAD_REQUEST,
-        "Validation failed for one or more fields"
-    );
-
-    problemDetail.setType(URI.create("https://api.cdp.defra.cloud/problems/validation-error"));
-    problemDetail.setTitle("Validation Error");
-
-    // Add trace ID for log correlation
-    if (traceId != null) {
-      problemDetail.setProperty("traceId", traceId);
-    }
-
-    // Add field-level validation errors
+    ProblemDetail problemDetail = validationProblem("Validation failed for one or more fields");
     Map<String, String> errors = new HashMap<>();
     for (FieldError error : ex.getBindingResult().getFieldErrors()) {
       errors.put(error.getField(), error.getDefaultMessage());
     }
     problemDetail.setProperty("errors", errors);
-
     return problemDetail;
   }
 
-  /**
-   * Handle a refused sign-in (404 or 422), with the refusal's code for the front door to act on.
-   * The refusal is logged where it is decided.
-   */
   @ExceptionHandler(SignInRefusal.class)
   public ProblemDetail handleSignInRefusal(SignInRefusal refusal) {
     ProblemDetail problemDetail =
-        ProblemDetail.forStatusAndDetail(refusal.getStatus(), refusal.getMessage());
-    problemDetail.setType(
-        URI.create("https://api.cdp.defra.cloud/problems/" + refusal.getCode()));
-    problemDetail.setTitle("Sign-in not completed");
+        problem(
+            refusal.getStatus(),
+            refusal.getMessage(),
+            refusal.getCode(),
+            "Sign-in not completed");
     problemDetail.setProperty("code", refusal.getCode());
-
-    String traceId = MDC.get(MDC_TRACE_ID);
-    if (traceId != null) {
-      problemDetail.setProperty("traceId", traceId);
-    }
-
     return problemDetail;
   }
 
-  /**
-   * Handle IDM being unreachable, failing, or serving what this service cannot use (502 Bad
-   * Gateway). It is logged where the sign-in it stops is known.
-   */
   @ExceptionHandler(IdmUnavailable.class)
   public ProblemDetail handleIdmUnavailable(IdmUnavailable ex) {
     ProblemDetail problemDetail =
-        ProblemDetail.forStatusAndDetail(HttpStatus.BAD_GATEWAY, "IDM is unavailable");
-    problemDetail.setType(URI.create("https://api.cdp.defra.cloud/problems/idm-unavailable"));
-    problemDetail.setTitle("IDM unavailable");
+        problem(HttpStatus.BAD_GATEWAY, "IDM is unavailable", "idm-unavailable", "IDM unavailable");
     problemDetail.setProperty("code", "idm-unavailable");
-
-    String traceId = MDC.get(MDC_TRACE_ID);
-    if (traceId != null) {
-      problemDetail.setProperty("traceId", traceId);
-    }
-
     return problemDetail;
   }
 
-  /**
-   * Handle a request body that is not readable JSON (400 Bad Request).
-   */
   @ExceptionHandler(HttpMessageNotReadableException.class)
   public ProblemDetail handleUnreadableBody(HttpMessageNotReadableException ex) {
-    String traceId = MDC.get(MDC_TRACE_ID);
-    log.warn("Unreadable request body (trace: {})", traceId, ex);
+    log.warn("Unreadable request body (trace: {})", MDC.get(MDC_TRACE_ID), ex);
 
-    ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(
-        HttpStatus.BAD_REQUEST,
-        "The request body is not readable JSON"
-    );
-
-    problemDetail.setType(URI.create("https://api.cdp.defra.cloud/problems/validation-error"));
-    problemDetail.setTitle("Validation Error");
-
-    if (traceId != null) {
-      problemDetail.setProperty("traceId", traceId);
-    }
-
-    return problemDetail;
+    return validationProblem("The request body is not readable JSON");
   }
 
-  /**
-   * Handle unexpected errors (500 Internal Server Error).
-   * <p>
-   * Note: Does NOT catch Spring framework exceptions like NoResourceFoundException (404) or other
-   * HTTP-related exceptions. Only catches application-level exceptions. This allows Spring to
-   * handle its own exceptions appropriately (e.g., 404 for missing endpoints).
-   */
-  @ExceptionHandler({
-      RuntimeException.class,
-      IllegalStateException.class,
-      IllegalArgumentException.class
-  })
-  public ProblemDetail handleException(Exception ex) {
-    String traceId = MDC.get(MDC_TRACE_ID);
-    log.error("Unexpected error (trace: {}): {}", traceId, ex.getMessage(), ex);
+  @ExceptionHandler(RuntimeException.class)
+  public ProblemDetail handleException(RuntimeException ex) {
+    log.error("Unexpected error (trace: {}): {}", MDC.get(MDC_TRACE_ID), ex.getMessage(), ex);
 
-    ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(
+    return problem(
         HttpStatus.INTERNAL_SERVER_ERROR,
-        "An unexpected error occurred. Please try again later."
-    );
+        "An unexpected error occurred. Please try again later.",
+        "internal-error",
+        "Internal Server Error");
+  }
 
-    problemDetail.setType(URI.create("https://api.cdp.defra.cloud/problems/internal-error"));
-    problemDetail.setTitle("Internal Server Error");
+  private static ProblemDetail validationProblem(String detail) {
+    return problem(HttpStatus.BAD_REQUEST, detail, "validation-error", "Validation Error");
+  }
 
+  private static ProblemDetail problem(
+      HttpStatusCode status, String detail, String problemName, String title) {
+    ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(status, detail);
+    problemDetail.setType(URI.create("https://api.cdp.defra.cloud/problems/" + problemName));
+    problemDetail.setTitle(title);
+    String traceId = MDC.get(MDC_TRACE_ID);
     if (traceId != null) {
       problemDetail.setProperty("traceId", traceId);
     }
-
     return problemDetail;
   }
 }
