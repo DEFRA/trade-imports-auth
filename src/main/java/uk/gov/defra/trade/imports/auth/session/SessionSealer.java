@@ -5,7 +5,6 @@ import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.SecureRandom;
 import java.util.Base64;
-import java.util.Optional;
 import javax.crypto.AEADBadTagException;
 import javax.crypto.Cipher;
 import javax.crypto.spec.GCMParameterSpec;
@@ -58,34 +57,45 @@ public class SessionSealer {
    * Opens a value this service sealed with its current key.
    *
    * @param sealedValue the sealed value, {@code <key version>.<Base64url payload>}
-   * @return the session key, or empty when the value is not one this key sealed: another key
-   *     version, malformed, or altered
+   * @return the session key, or why the value did not open: sealed under another key version,
+   *     malformed, or altered
    */
-  public Optional<String> open(String sealedValue) {
+  public OpenedValue open(String sealedValue) {
     int tagBytes = TAG_BITS / Byte.SIZE;
     String[] versionAndSealed = sealedValue.split("\\.", 2);
-    if (versionAndSealed.length != 2 || !versionAndSealed[0].equals(keyVersion)) {
-      return Optional.empty();
+    if (versionAndSealed.length != 2) {
+      return new OpenedValue.Refused("it has no key version");
+    }
+    if (!versionAndSealed[0].equals(keyVersion)) {
+      return new OpenedValue.Refused(
+          "it was sealed under " + keyVersionNamed(versionAndSealed[0]) + ", not " + keyVersion);
     }
     byte[] ivAndSealed;
     try {
       ivAndSealed = Base64.getUrlDecoder().decode(versionAndSealed[1]);
     } catch (IllegalArgumentException e) {
-      return Optional.empty();
+      return new OpenedValue.Refused("it is not Base64url after its key version");
     }
     if (ivAndSealed.length < IV_BYTES + tagBytes) {
-      return Optional.empty();
+      return new OpenedValue.Refused("it is too short to hold an IV and a tag");
     }
     try {
       Cipher cipher = Cipher.getInstance(CIPHER);
       cipher.init(Cipher.DECRYPT_MODE, key, new GCMParameterSpec(TAG_BITS, ivAndSealed, 0, IV_BYTES));
       cipher.updateAAD(keyVersion.getBytes(StandardCharsets.US_ASCII));
       byte[] sessionKey = cipher.doFinal(ivAndSealed, IV_BYTES, ivAndSealed.length - IV_BYTES);
-      return Optional.of(new String(sessionKey, StandardCharsets.US_ASCII));
+      return new OpenedValue.SessionKey(new String(sessionKey, StandardCharsets.US_ASCII));
     } catch (AEADBadTagException e) {
-      return Optional.empty();
+      return new OpenedValue.Refused("it fails its integrity check: altered, or sealed with another key");
     } catch (GeneralSecurityException e) {
       throw new IllegalStateException("Could not open a sealed value", e);
     }
+  }
+
+  private static String keyVersionNamed(String version) {
+    int longestVersionShown = 16;
+    boolean isPrintableVersion =
+        version.length() <= longestVersionShown && version.matches("[!-\\-/-~]+");
+    return isPrintableVersion ? "key version " + version : "a key version that is not one";
   }
 }

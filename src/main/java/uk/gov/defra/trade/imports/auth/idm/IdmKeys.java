@@ -53,8 +53,18 @@ public class IdmKeys {
       if (!found.isEmpty()) {
         return found;
       }
-      log.info("IDM's key set holds no key the ID token asks for; fetching it again");
-      return selector.select(fetchAndKeep(discovery));
+      log.info(
+          "IDM's key set at {} holds no key {}; fetching it again",
+          discovery.jwksUri(),
+          selector.getMatcher().getKeyIDs());
+      List<JWK> foundAfterFetch = selector.select(fetchAndKeep(discovery));
+      if (foundAfterFetch.isEmpty()) {
+        log.warn(
+            "IDM's key set at {} still holds no key {} after fetching it again",
+            discovery.jwksUri(),
+            selector.getMatcher().getKeyIDs());
+      }
+      return foundAfterFetch;
     };
   }
 

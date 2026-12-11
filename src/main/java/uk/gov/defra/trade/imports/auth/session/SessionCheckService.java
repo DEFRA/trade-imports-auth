@@ -34,17 +34,25 @@ public class SessionCheckService {
   public SessionCheckResponse check(String sessionToken, BrowserRequest browserRequest) {
     Session session = loadLiveSession(sessionToken);
     if (!browserRequest.isOwnPageLoad()) {
+      log.info(
+          "Session {} checked, lastSeenAt left at {}: not the user's own page load, {}",
+          session.sessionRef(),
+          session.lastSeenAt(),
+          browserRequest);
       return SessionCheckResponse.of(session);
     }
-    return SessionCheckResponse.of(markSeenNow(session));
+    Session seen = markSeenNow(session);
+    log.info("Session {} checked, lastSeenAt moved to {}", seen.sessionRef(), seen.lastSeenAt());
+    return SessionCheckResponse.of(seen);
   }
 
   private Session loadLiveSession(String sessionToken) {
     String sessionKeyHash =
-        sealer
-            .open(sessionToken)
-            .map(Sha256::base64Url)
-            .orElseThrow(() -> refusedAsUnknown("the session token does not open"));
+        switch (sealer.open(sessionToken)) {
+          case OpenedValue.SessionKey(String sessionKey) -> Sha256.base64Url(sessionKey);
+          case OpenedValue.Refused(String reason) ->
+              throw refusedAsUnknown("the session token does not open: " + reason);
+        };
     Session session =
         mongoTemplate.findOne(
             bySessionKeyHash(sessionKeyHash).withReadPreference(ReadPreference.primary()),
@@ -76,7 +84,8 @@ public class SessionCheckService {
             FindAndModifyOptions.options().returnNew(true),
             Session.class);
     if (seen == null) {
-      throw refusedAsUnknown("its session was deleted during the check");
+      log.info("Session {} not live: deleted during the check", session.sessionRef());
+      throw SessionRefusal.unknown();
     }
     return seen;
   }
