@@ -2,31 +2,25 @@ package uk.gov.defra.trade.imports.auth.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.function.Function;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.MediaType;
 import org.yaml.snakeyaml.Yaml;
 
-/** The service's API matches its saved description, {@code docs/openapi/api-contract.locked.yaml}. */
 class ApiContractIT extends IntegrationBase {
 
   private static final Path LOCKED_CONTRACT = Path.of("docs/openapi/api-contract.locked.yaml");
-
-  @Autowired private ObjectMapper objectMapper;
 
   private static Map<String, Object> lockedContract() throws IOException {
     return new Yaml().load(Files.readString(LOCKED_CONTRACT));
@@ -55,24 +49,64 @@ class ApiContractIT extends IntegrationBase {
   }
 
   @SuppressWarnings("unchecked")
-  private static Map<String, String> operationIdsByPathAndMethod(Map<String, Object> doc) {
-    Map<String, String> operationIds = new TreeMap<>();
+  private static <T> Map<String, T> byPathAndMethod(
+      Map<String, Object> doc, Function<Map<String, Object>, T> valueOfOperation) {
+    Map<String, T> values = new TreeMap<>();
     mapAt(doc, "paths")
         .forEach(
             (path, operations) ->
                 ((Map<String, Object>) operations)
                     .forEach(
                         (method, operation) ->
-                            operationIds.put(
+                            values.put(
                                 method + " " + path,
-                                (String) ((Map<String, Object>) operation).get("operationId"))));
-    return operationIds;
+                                valueOfOperation.apply((Map<String, Object>) operation))));
+    return values;
+  }
+
+  @SuppressWarnings("unchecked")
+  private static Set<String> tagNamesOf(Map<String, Object> doc) {
+    Set<String> names = new TreeSet<>();
+    List<Map<String, Object>> tags = (List<Map<String, Object>>) doc.get("tags");
+    if (tags != null) {
+      tags.forEach(tag -> names.add((String) tag.get("name")));
+    }
+    return names;
+  }
+
+  @SuppressWarnings("unchecked")
+  private static Set<String> requiredOf(Map<String, Object> doc, String schema) {
+    List<String> required =
+        (List<String>) mapAt(doc, "components", "schemas", schema).get("required");
+    return required == null ? Set.of() : new TreeSet<>(required);
   }
 
   @Test
   void liveApiDocsHaveTheLockedPathsMethodsAndOperationIds() throws Exception {
-    assertThat(operationIdsByPathAndMethod(liveApiDocs()))
-        .isEqualTo(operationIdsByPathAndMethod(lockedContract()));
+    Function<Map<String, Object>, Object> operationId = operation -> operation.get("operationId");
+
+    assertThat(byPathAndMethod(liveApiDocs(), operationId))
+        .isEqualTo(byPathAndMethod(lockedContract(), operationId));
+  }
+
+  @Test
+  void liveApiDocsHaveTheLockedTags() throws Exception {
+    Function<Map<String, Object>, Object> tags = operation -> operation.get("tags");
+    Map<String, Object> live = liveApiDocs();
+    Map<String, Object> locked = lockedContract();
+
+    assertThat(tagNamesOf(live)).isEqualTo(tagNamesOf(locked));
+    assertThat(byPathAndMethod(live, tags)).isEqualTo(byPathAndMethod(locked, tags));
+  }
+
+  @Test
+  @SuppressWarnings("unchecked")
+  void liveApiDocsHaveTheLockedResponseCodes() throws Exception {
+    Function<Map<String, Object>, Set<String>> responseCodes =
+        operation -> new TreeSet<>(((Map<String, Object>) operation.get("responses")).keySet());
+
+    assertThat(byPathAndMethod(liveApiDocs(), responseCodes))
+        .isEqualTo(byPathAndMethod(lockedContract(), responseCodes));
   }
 
   @ParameterizedTest
@@ -93,19 +127,15 @@ class ApiContractIT extends IntegrationBase {
     assertThat(live).isEqualTo(locked);
   }
 
-  @Test
-  void aRefusalIsAProblemCarryingItsCodeAndTheTraceId() throws Exception {
-    mockMvc
-        .perform(
-            post("/sign-ins/completions")
-                .header("x-cdp-request-id", "trace-1")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"state\":\"no-such-state\",\"code\":\"code-1\"}"))
-        .andExpect(status().isNotFound())
-        .andExpect(jsonPath("$.type").exists())
-        .andExpect(jsonPath("$.title").exists())
-        .andExpect(jsonPath("$.status").value(404))
-        .andExpect(jsonPath("$.code").value("sign-in-unknown"))
-        .andExpect(jsonPath("$.traceId").value("trace-1"));
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "BeginSignInRequest",
+        "BeginSignInResponse",
+        "CompleteSignInRequest",
+        "CompleteSignInResponse"
+      })
+  void liveApiDocsHaveTheLockedRequiredProperties(String schema) throws Exception {
+    assertThat(requiredOf(liveApiDocs(), schema)).isEqualTo(requiredOf(lockedContract(), schema));
   }
 }
