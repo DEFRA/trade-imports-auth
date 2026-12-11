@@ -7,6 +7,7 @@ import java.util.function.Supplier;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import uk.gov.defra.trade.imports.auth.Sha256;
 import uk.gov.defra.trade.imports.auth.idm.AuthorizeRequest;
 import uk.gov.defra.trade.imports.auth.idm.IdTokenClaims;
 import uk.gov.defra.trade.imports.auth.idm.IdmDiscovery;

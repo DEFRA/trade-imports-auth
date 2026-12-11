@@ -3,9 +3,10 @@ package uk.gov.defra.trade.imports.auth.session;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import static uk.gov.defra.trade.imports.auth.session.TestSessionSettings.KEY_OF_32_BYTES;
+import static uk.gov.defra.trade.imports.auth.session.TestSessionSettings.keyOf;
+
 import java.nio.charset.StandardCharsets;
-import java.time.Duration;
-import java.util.Base64;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
@@ -13,15 +14,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 class SessionPropertiesTest {
 
-  private static final String KEY_OF_32_BYTES = keyOf("unit-test-sealing-key-of-32-byte");
-
-  private static String keyOf(String phrase) {
-    return Base64.getEncoder().encodeToString(phrase.getBytes(StandardCharsets.US_ASCII));
-  }
-
   private static SessionProperties sessionSettings(String sealingKey, String sealingKeyVersion) {
-    return new SessionProperties(
-        Duration.ofHours(8), Duration.ofHours(24), sealingKey, sealingKeyVersion);
+    return TestSessionSettings.withSealingKey(sealingKey, sealingKeyVersion);
   }
 
   @Test

@@ -9,6 +9,7 @@ import org.springframework.validation.annotation.Validated;
 /**
  * How long a session lasts, and the key its value is sealed with.
  *
+ * @param idleLifetime how long after it was last used a session ends
  * @param absoluteLifetime how long after sign-in a session ends
  * @param deletionDelay how long after a session ends its record is kept
  * @param sealingKey the AES-256 sealing key, 32 bytes in Base64
@@ -18,6 +19,7 @@ import org.springframework.validation.annotation.Validated;
 @Validated
 @ConfigurationProperties(prefix = "session")
 public record SessionProperties(
+    @NotNull Duration idleLifetime,
     @NotNull Duration absoluteLifetime,
     @NotNull Duration deletionDelay,
     String sealingKey,

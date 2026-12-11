@@ -3,7 +3,8 @@ info:
   title: INS auth service (trade-imports-auth)
   version: 0.1.0
   description: |
-    The INS auth service's API, as the INS front door calls it to sign a user in.
+    The INS auth service's API, as the INS front door calls it to sign a user in,
+    and as a journey frontend calls it to check a session.
 
     The auth service is the only OpenID Connect client of IDM (Defra Customer
     Identity). The front door never talks to IDM: it begins a sign-in here, sends
@@ -13,19 +14,21 @@ info:
     **Wire conventions:** camelCase JSON properties; RFC 9457
     `application/problem+json` errors with a `code` naming the refusal, a camelCase
     `traceId` when the caller sends the CDP tracing header (`x-cdp-request-id`),
-    and, on a 400, an `errors` map keyed by wire field name, or by `codeOrError`
-    for the rule that a completion names exactly one of `code` and `error`.
+    and, on a 400, an `errors` map keyed by wire field or header name, or by
+    `codeOrError` for the rule that a completion names exactly one of `code` and
+    `error`.
 
     **IDM unavailable:** when IDM cannot be reached, fails, or serves a discovery
-    document or key set this service cannot use, either call answers 502 with
-    `code` `idm-unavailable`.
+    document or key set this service cannot use, either sign-in call answers 502
+    with `code` `idm-unavailable`.
 
     **Callers:** only INS services. Each call is meant to carry a CDP service token
     in `Authorization`; this version does not check it.
 
-    **Secrets on the wire:** the binding value and the sealed session value are
-    secrets. The auth service never logs them, nor `code` or `state`; it logs
-    a hash of `state` where it needs to name a sign-in.
+    **Secrets on the wire:** the binding value and the sealed session value, sent
+    back as `Ins-Session-Token`, are secrets. The auth service never logs them,
+    nor `code` or `state`; it logs a hash of `state` where it needs to name a
+    sign-in.
 
     **Round trip:** a begun sign-in can be completed once, within 10 minutes of
     beginning. Completing it uses it up, whether or not the completion succeeds.
@@ -35,6 +38,8 @@ servers:
 tags:
   - name: sign-ins
     description: Signing a user in through IDM
+  - name: sessions
+    description: Checking a signed-in user's session
 paths:
   /sign-ins:
     post:
@@ -152,6 +157,84 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
+  /sessions/checks:
+    post:
+      tags:
+        - sessions
+      summary: Check a session
+      description: |
+        A journey frontend serving a page checks the session its session cookie
+        names. It sends the cookie's sealed value in `Ins-Session-Token`, and
+        passes on the browser's `Sec-Fetch-Site`, `Sec-Fetch-Mode` and
+        `Sec-Fetch-Dest`, and its `Accept` as `Ins-Browser-Accept`.
+
+        A session is live until it has gone unused for 30 minutes, or 8 hours
+        after sign-in, whichever comes first. A live session is answered with
+        the user's name, organisation and approved roles.
+
+        When the browser's request is the user's own page load, `lastSeenAt`
+        becomes now: a navigation (`Sec-Fetch-Mode` `navigate`,
+        `Sec-Fetch-Dest` `document`) that no other site started
+        (`Sec-Fetch-Site` `none` or `same-origin`) and whose `Accept` names
+        `text/html`. Any other request leaves `lastSeenAt` as it was.
+
+        Refusals, each a problem with its `code`:
+
+        - **401 `session-unknown`:** the token does not open with this
+          service's current sealing key, or no session matches it.
+        - **401 `session-expired`:** the session has gone unused for longer
+          than 30 minutes, or 8 hours have passed since sign-in.
+      operationId: check-session
+      parameters:
+        - name: Ins-Session-Token
+          in: header
+          required: true
+          description: The session cookie's sealed value. A secret.
+          schema:
+            type: string
+        - name: Sec-Fetch-Site
+          in: header
+          required: false
+          description: The browser's `Sec-Fetch-Site`.
+          schema:
+            type: string
+        - name: Sec-Fetch-Mode
+          in: header
+          required: false
+          description: The browser's `Sec-Fetch-Mode`.
+          schema:
+            type: string
+        - name: Sec-Fetch-Dest
+          in: header
+          required: false
+          description: The browser's `Sec-Fetch-Dest`.
+          schema:
+            type: string
+        - name: Ins-Browser-Accept
+          in: header
+          required: false
+          description: The browser's `Accept`.
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The session is live
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SessionCheckResponse"
+        "400":
+          description: The `Ins-Session-Token` header is missing
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: "`session-unknown` or `session-expired`"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
 components:
   schemas:
     BeginSignInRequest:
@@ -256,6 +339,38 @@ components:
             When the session ends, however recently it was used. The front door's
             session cookie lives until then.
           example: "2026-12-11T17:12:00Z"
+    SessionCheckResponse:
+      type: object
+      required:
+        - displayName
+        - organisationId
+        - organisationName
+        - roles
+        - lastSeenAt
+      properties:
+        displayName:
+          type: string
+          description: The user's name.
+          example: Luke Skywalker
+        organisationId:
+          type: string
+          description: The organisation the user signed in for.
+        organisationName:
+          type: string
+          description: That organisation's name.
+          example: Rebels
+        roles:
+          type: array
+          description: The user's approved roles at that organisation.
+          items:
+            type: string
+          example:
+            - Notifier
+        lastSeenAt:
+          type: string
+          format: date-time
+          description: When the session was last used, after this check.
+          example: "2026-12-11T10:05:00Z"
     Problem:
       type: object
       required:
@@ -282,6 +397,8 @@ components:
             - access-refused
             - sign-in-inconsistent
             - idm-unavailable
+            - session-unknown
+            - session-expired
         traceId:
           type: string
           description: The caller's CDP tracing header value. Present when the caller sends one.

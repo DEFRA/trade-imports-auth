@@ -109,13 +109,40 @@ class ApiContractIT extends IntegrationBase {
         .isEqualTo(byPathAndMethod(lockedContract(), responseCodes));
   }
 
+  @Test
+  @SuppressWarnings("unchecked")
+  void liveApiDocsHaveTheLockedHeaderParametersAndWhetherEachIsRequired() throws Exception {
+    Function<Map<String, Object>, Set<String>> headers =
+        operation -> {
+          Set<String> names = new TreeSet<>();
+          List<Map<String, Object>> parameters =
+              (List<Map<String, Object>>) operation.get("parameters");
+          if (parameters != null) {
+            parameters.stream()
+                .filter(parameter -> "header".equals(parameter.get("in")))
+                .forEach(
+                    parameter ->
+                        names.add(
+                            parameter.get("name")
+                                + (Boolean.TRUE.equals(parameter.get("required"))
+                                    ? " required"
+                                    : " optional")));
+          }
+          return names;
+        };
+
+    assertThat(byPathAndMethod(liveApiDocs(), headers))
+        .isEqualTo(byPathAndMethod(lockedContract(), headers));
+  }
+
   @ParameterizedTest
   @ValueSource(
       strings = {
         "BeginSignInRequest",
         "BeginSignInResponse",
         "CompleteSignInRequest",
-        "CompleteSignInResponse"
+        "CompleteSignInResponse",
+        "SessionCheckResponse"
       })
   void liveApiDocsHaveTheLockedPropertyNames(String schema) throws Exception {
     Set<String> live =
@@ -133,7 +160,8 @@ class ApiContractIT extends IntegrationBase {
         "BeginSignInRequest",
         "BeginSignInResponse",
         "CompleteSignInRequest",
-        "CompleteSignInResponse"
+        "CompleteSignInResponse",
+        "SessionCheckResponse"
       })
   void liveApiDocsHaveTheLockedRequiredProperties(String schema) throws Exception {
     assertThat(requiredOf(liveApiDocs(), schema)).isEqualTo(requiredOf(lockedContract(), schema));

@@ -35,6 +35,7 @@ sign-in:
   round-trip-lifetime: PT10M
 
 session:
+  idle-lifetime: PT30M
   absolute-lifetime: PT8H
   deletion-delay: PT24H
   # Base64 of "integration-test-sealing-key-32b"

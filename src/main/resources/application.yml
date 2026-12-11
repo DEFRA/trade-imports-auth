@@ -39,6 +39,7 @@ sign-in:
   round-trip-lifetime: ${SIGN_IN_ROUND_TRIP_LIFETIME:PT10M}
 
 session:
+  idle-lifetime: ${SESSION_IDLE_LIFETIME:PT30M}
   absolute-lifetime: ${SESSION_ABSOLUTE_LIFETIME:PT8H}
   deletion-delay: ${SESSION_DELETION_DELAY:PT24H}
   # 32 bytes in Base64. No default: the service does not start without one.

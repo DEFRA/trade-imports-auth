@@ -2,7 +2,8 @@
 
 The INS auth service. In the INS auth design it is the only OpenID Connect
 client of IDM (Defra Customer Identity): it begins and completes each sign-in
-for the INS front door, `trade-imports-ins-frontend`, and keeps the session.
+for the INS front door, `trade-imports-ins-frontend`, keeps the session, and
+checks it for the journey frontends.
 It listens on port 8092.
 
 Built from the CDP Java Spring Boot backend template.
@@ -126,11 +127,19 @@ running, sign-in answers 502 `idm-unavailable`.
   session with the user's approved roles at the organisation they chose. It
   refuses with `404 sign-in-unknown`, or `422 sign-in-refused`,
   `access-refused` or `sign-in-inconsistent`.
+- `POST /sessions/checks` checks the session the sealed value in
+  `Ins-Session-Token` names, for a journey frontend serving a page. It answers
+  the user's name, organisation, approved roles and `lastSeenAt`, and refuses
+  with `401 session-unknown` or `session-expired`. A session ends once unused for
+  `SESSION_IDLE_LIFETIME` (30 minutes by default), or `SESSION_ABSOLUTE_LIFETIME`
+  (8 hours) after sign-in. Only the user's own page load, as the browser's
+  `Sec-Fetch-*` headers and `Ins-Browser-Accept` show it, moves `lastSeenAt` on.
 
 [`docs/openapi/api-contract.locked.yaml`](docs/openapi/api-contract.locked.yaml)
-describes the API, and is the contract the INS front door builds to.
-`ApiContractIT` checks the service's paths, operation ids, tags, response codes,
-property names and required properties against it, so a change to the API changes that file in the same pull request.
+describes the API, and is the contract the INS front door and journey frontends
+build to. `ApiContractIT` checks the service's paths, operation ids, tags,
+response codes, header parameters, property names and required properties
+against it, so a change to the API changes that file in the same pull request.
 
 ### Docker image
 

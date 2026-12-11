@@ -5,19 +5,25 @@ import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.SecureRandom;
 import java.util.Base64;
+import java.util.Optional;
+import javax.crypto.AEADBadTagException;
 import javax.crypto.Cipher;
 import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 import org.springframework.stereotype.Component;
 
 /**
- * Seals a session key with AES-256-GCM, authenticating the key version as associated data. A
- * sealed value is {@code <key version>.<Base64url of the IV, ciphertext and tag>}.
+ * Seals a session key with AES-256-GCM, authenticating the key version as associated data, and
+ * opens what it sealed. A sealed value is {@code <key version>.<Base64url of the IV, ciphertext
+ * and tag>}.
  */
 @Component
 public class SessionSealer {
 
   private static final SecureRandom RANDOM = new SecureRandom();
+  private static final String CIPHER = "AES/GCM/NoPadding";
+  private static final int IV_BYTES = 12;
+  private static final int TAG_BITS = 128;
 
   private final SecretKeySpec key;
   private final String keyVersion;
@@ -34,19 +40,52 @@ public class SessionSealer {
    * @return the sealed value, {@code <key version>.<Base64url payload>}
    */
   public String seal(String sessionKey) {
-    int ivBytes = 12;
-    int tagBits = 128;
     try {
-      byte[] iv = new byte[ivBytes];
+      byte[] iv = new byte[IV_BYTES];
       RANDOM.nextBytes(iv);
-      Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
-      cipher.init(Cipher.ENCRYPT_MODE, key, new GCMParameterSpec(tagBits, iv));
+      Cipher cipher = Cipher.getInstance(CIPHER);
+      cipher.init(Cipher.ENCRYPT_MODE, key, new GCMParameterSpec(TAG_BITS, iv));
       cipher.updateAAD(keyVersion.getBytes(StandardCharsets.US_ASCII));
       byte[] sealed = cipher.doFinal(sessionKey.getBytes(StandardCharsets.US_ASCII));
-      byte[] ivAndSealed = ByteBuffer.allocate(ivBytes + sealed.length).put(iv).put(sealed).array();
+      byte[] ivAndSealed = ByteBuffer.allocate(IV_BYTES + sealed.length).put(iv).put(sealed).array();
       return keyVersion + "." + Base64.getUrlEncoder().withoutPadding().encodeToString(ivAndSealed);
     } catch (GeneralSecurityException e) {
       throw new IllegalStateException("Could not seal a session key", e);
+    }
+  }
+
+  /**
+   * Opens a value this service sealed with its current key.
+   *
+   * @param sealedValue the sealed value, {@code <key version>.<Base64url payload>}
+   * @return the session key, or empty when the value is not one this key sealed: another key
+   *     version, malformed, or altered
+   */
+  public Optional<String> open(String sealedValue) {
+    int tagBytes = TAG_BITS / Byte.SIZE;
+    String[] versionAndSealed = sealedValue.split("\\.", 2);
+    if (versionAndSealed.length != 2 || !versionAndSealed[0].equals(keyVersion)) {
+      return Optional.empty();
+    }
+    byte[] ivAndSealed;
+    try {
+      ivAndSealed = Base64.getUrlDecoder().decode(versionAndSealed[1]);
+    } catch (IllegalArgumentException e) {
+      return Optional.empty();
+    }
+    if (ivAndSealed.length < IV_BYTES + tagBytes) {
+      return Optional.empty();
+    }
+    try {
+      Cipher cipher = Cipher.getInstance(CIPHER);
+      cipher.init(Cipher.DECRYPT_MODE, key, new GCMParameterSpec(TAG_BITS, ivAndSealed, 0, IV_BYTES));
+      cipher.updateAAD(keyVersion.getBytes(StandardCharsets.US_ASCII));
+      byte[] sessionKey = cipher.doFinal(ivAndSealed, IV_BYTES, ivAndSealed.length - IV_BYTES);
+      return Optional.of(new String(sessionKey, StandardCharsets.US_ASCII));
+    } catch (AEADBadTagException e) {
+      return Optional.empty();
+    } catch (GeneralSecurityException e) {
+      throw new IllegalStateException("Could not open a sealed value", e);
     }
   }
 }
