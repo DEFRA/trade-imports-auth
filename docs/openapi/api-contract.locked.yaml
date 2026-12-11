@@ -104,8 +104,8 @@ paths:
           with an ID token that fails validation (no ID token, a bad signature,
           another issuer or audience, expired, another nonce, a claim of the wrong
           type, a missing or blank `sub`, `firstName`, `lastName` or
-          `currentRelationshipId`, or no `relationships` or `roles` claim). The round
-          trip is used up.
+          `currentRelationshipId`, no `relationships` or `roles` claim, or a null
+          entry in either). The round trip is used up.
         - **422 `access-refused`:** the user has no role with status 3 at the
           organisation they signed in for. The round trip is used up and the
           tokens discarded.

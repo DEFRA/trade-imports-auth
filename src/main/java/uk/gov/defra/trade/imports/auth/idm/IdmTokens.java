@@ -11,6 +11,8 @@ import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.proc.DefaultJWTClaimsVerifier;
 import com.nimbusds.jwt.proc.DefaultJWTProcessor;
 import java.text.ParseException;
+import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
@@ -56,8 +58,8 @@ public class IdmTokens {
           textClaim(claims, "firstName"),
           textClaim(claims, "lastName"),
           textClaim(claims, "currentRelationshipId"),
-          claims.getStringListClaim("relationships"),
-          claims.getStringListClaim("roles"));
+          listClaim(claims, "relationships"),
+          listClaim(claims, "roles"));
     } catch (ParseException e) {
       throw new UnusableTokenAnswer("IDM's ID token has a claim of the wrong type", e);
     }
@@ -69,6 +71,14 @@ public class IdmTokens {
       throw new UnusableTokenAnswer("IDM's ID token has a blank " + name);
     }
     return value;
+  }
+
+  private static List<String> listClaim(JWTClaimsSet claims, String name) throws ParseException {
+    List<String> entries = claims.getStringListClaim(name);
+    if (entries != null && entries.stream().anyMatch(Objects::isNull)) {
+      throw new UnusableTokenAnswer("IDM's ID token has a null entry in " + name);
+    }
+    return entries;
   }
 
   private String exchangeCode(IdmDiscovery.Document discovery, String code, String codeVerifier) {

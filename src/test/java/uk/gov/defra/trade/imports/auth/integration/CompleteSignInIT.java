@@ -17,6 +17,7 @@ import java.net.URI;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.Collections;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
@@ -336,6 +337,21 @@ class CompleteSignInIT extends IntegrationBase {
         IdmStub.lukeAtRebelsWithNonce(begun.roundTrip().nonce()).claim(claim, "rel-rebels:x:3").build());
 
     expectRefusal(completeWithCode(begun), 422, "sign-in-refused");
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"relationships", "roles"})
+  void complete_answersSignInRefusedAndCreatesNoSessionWhenAListClaimHoldsANullEntry(String claim)
+      throws Exception {
+    Begun begun = beginSignIn();
+    idm.answerCode(
+        CODE,
+        IdmStub.lukeAtRebelsWithNonce(begun.roundTrip().nonce())
+            .claim(claim, Collections.singletonList(null))
+            .build());
+
+    expectRefusal(completeWithCode(begun), 422, "sign-in-refused");
+    assertThat(sessions.count()).isZero();
   }
 
   @ParameterizedTest
