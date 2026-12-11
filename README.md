@@ -7,10 +7,14 @@ It listens on port 8092.
 
 Built from the CDP Java Spring Boot backend template.
 
-* [Install MongoDB](#install-mongodb)
+* [Docker Compose](#docker-compose)
+* [MongoDB](#mongodb)
 * [Inspect MongoDB](#inspect-mongodb)
 * [Testing](#testing)
 * [Running](#running)
+* [API](#api)
+* [Docker image](#docker-image)
+* [SonarCloud](#sonarcloud)
 * [Dependabot](#dependabot)
 
 ### Docker Compose
@@ -114,8 +118,9 @@ running, sign-in answers 502 `idm-unavailable`.
 
 ### API
 
-- `POST /sign-ins` begins a sign-in: it keeps the round trip for 10 minutes and
-  answers with IDM's authorize URL and the binding value.
+- `POST /sign-ins` begins a sign-in: it keeps the round trip for
+  `SIGN_IN_ROUND_TRIP_LIFETIME` (10 minutes by default) and answers with IDM's
+  authorize URL and the binding value.
 - `POST /sign-ins/completions` completes it: it uses the round trip up, checks
   the binding value, exchanges the code, validates the ID token and creates the
   session with the user's approved roles at the organisation they chose. It
@@ -124,8 +129,15 @@ running, sign-in answers 502 `idm-unavailable`.
 
 [`docs/openapi/api-contract.locked.yaml`](docs/openapi/api-contract.locked.yaml)
 describes the API, and is the contract the INS front door builds to.
-`ApiContractIT` checks the service's paths, operation ids and property names
-against it, so a change to the API changes that file in the same pull request.
+`ApiContractIT` checks the service's paths, operation ids, tags, response codes,
+property names and required properties against it, so a change to the API changes that file in the same pull request.
+
+### Docker image
+
+The `production` stage meets what CDP asks of an image: it runs as `nobody`,
+its `ENTRYPOINT` takes no arguments, and it carries `curl`, because ECS checks
+the service's health with `curl -f http://localhost:8092/health` through a
+shell. The image's own `HEALTHCHECK` is for running it outside ECS.
 
 ### SonarCloud
 
