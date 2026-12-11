@@ -49,6 +49,7 @@ public class SignInService {
     String codeVerifier = RandomValues.newValue();
     String bindingValue = RandomValues.newValue();
     Instant beganAt = Instant.now();
+    Instant bindingExpiresAt = beganAt.plus(signInSettings.roundTripLifetime());
 
     roundTrips.insert(
         new SignInRoundTrip(
@@ -58,7 +59,7 @@ public class SignInService {
             nonce,
             request.returnPath(),
             beganAt,
-            beganAt.plus(signInSettings.roundTripLifetime())));
+            bindingExpiresAt));
 
     AuthorizeRequest authorize =
         new AuthorizeRequest(
@@ -75,7 +76,7 @@ public class SignInService {
         signInRef,
         request.relationshipId(),
         request.forceReselection());
-    return new BeginSignInResponse(authorizeUrl, bindingValue);
+    return new BeginSignInResponse(authorizeUrl, bindingValue, bindingExpiresAt);
   }
 
   /**
@@ -208,6 +209,7 @@ public class SignInService {
         claims.subject(),
         granted.organisationId(),
         granted.roleNames());
-    return new CompleteSignInResponse(sealer.seal(sessionKey), roundTrip.returnPath());
+    return new CompleteSignInResponse(
+        sealer.seal(sessionKey), roundTrip.returnPath(), absoluteExpiresAt);
   }
 }

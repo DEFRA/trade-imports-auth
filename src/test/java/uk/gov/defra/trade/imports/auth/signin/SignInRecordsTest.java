@@ -2,6 +2,7 @@ package uk.gov.defra.trade.imports.auth.signin;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.time.Instant;
 import org.junit.jupiter.api.Test;
 
 class SignInRecordsTest {
@@ -14,7 +15,9 @@ class SignInRecordsTest {
   @Test
   void beginSignInResponse_printsNeitherTheAuthorizeUrlNorTheBindingValue() {
     String printed =
-        new BeginSignInResponse("http://idm.test/authorize?state=" + STATE, BINDING).toString();
+        new BeginSignInResponse(
+                "http://idm.test/authorize?state=" + STATE, BINDING, Instant.EPOCH)
+            .toString();
 
     assertThat(printed).doesNotContain(STATE, BINDING);
   }
@@ -28,7 +31,7 @@ class SignInRecordsTest {
 
   @Test
   void completeSignInResponse_printsTheReturnPathButNotTheSealedValue() {
-    String printed = new CompleteSignInResponse(SEALED, "/gbn-ag").toString();
+    String printed = new CompleteSignInResponse(SEALED, "/gbn-ag", Instant.EPOCH).toString();
 
     assertThat(printed).doesNotContain(SEALED).contains("/gbn-ag");
   }

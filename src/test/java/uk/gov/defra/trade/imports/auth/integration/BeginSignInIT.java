@@ -11,6 +11,8 @@ import static uk.gov.defra.trade.imports.auth.SignInTestSupport.sha256Base64Url;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.net.URI;
 import java.time.Duration;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -83,6 +85,9 @@ class BeginSignInIT extends IntegrationBase {
     assertThat(roundTrip.returnPath()).isEqualTo("/gbn-ag/notifications/123?tab=documents");
     assertThat(Duration.between(roundTrip.beganAt(), roundTrip.deleteAt()))
         .isEqualTo(Duration.ofMinutes(10));
+    assertThat(
+            Instant.parse(begun.get("bindingExpiresAt").asText()).truncatedTo(ChronoUnit.MILLIS))
+        .isEqualTo(roundTrip.deleteAt());
   }
 
   @Test

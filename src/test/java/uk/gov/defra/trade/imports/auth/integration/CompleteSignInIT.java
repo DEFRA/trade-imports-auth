@@ -16,6 +16,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.net.URI;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
@@ -123,6 +124,10 @@ class CompleteSignInIT extends IntegrationBase {
         .isEqualTo(Duration.ofHours(8));
     assertThat(Duration.between(session.absoluteExpiresAt(), session.deleteAt()))
         .isEqualTo(Duration.ofHours(24));
+    assertThat(
+            Instant.parse(objectMapper.readTree(answer).get("sessionExpiresAt").asText())
+                .truncatedTo(ChronoUnit.MILLIS))
+        .isEqualTo(session.absoluteExpiresAt());
     assertThat(roundTrips.existsById(begun.state())).isFalse();
   }
 

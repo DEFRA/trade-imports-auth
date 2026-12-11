@@ -189,6 +189,7 @@ components:
       required:
         - authorizeUrl
         - bindingValue
+        - bindingExpiresAt
       properties:
         authorizeUrl:
           type: string
@@ -199,6 +200,13 @@ components:
           description: |
             Ties the callback to the browser that began the sign-in. The front door
             sets it in the binding cookie and sends it back when completing.
+        bindingExpiresAt:
+          type: string
+          format: date-time
+          description: |
+            When the sign-in can no longer be completed. The front door's binding
+            cookie lives until then.
+          example: "2026-12-11T09:21:00Z"
     CompleteSignInRequest:
       type: object
       required:
@@ -232,6 +240,7 @@ components:
       required:
         - sealedSessionValue
         - returnPath
+        - sessionExpiresAt
       properties:
         sealedSessionValue:
           type: string
@@ -240,6 +249,13 @@ components:
           type: string
           description: The return path the sign-in began with.
           example: /gbn-ag/notifications/123
+        sessionExpiresAt:
+          type: string
+          format: date-time
+          description: |
+            When the session ends, however recently it was used. The front door's
+            session cookie lives until then.
+          example: "2026-12-11T17:12:00Z"
     Problem:
       type: object
       required:
