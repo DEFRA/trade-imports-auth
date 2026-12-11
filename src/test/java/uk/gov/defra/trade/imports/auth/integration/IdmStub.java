@@ -96,6 +96,12 @@ final class IdmStub {
     serveDiscoveryBody(json(document));
   }
 
+  void serveDiscoveryWithBlank(String value) {
+    Map<String, String> document = discoveryDocument();
+    document.put(value, "");
+    serveDiscoveryBody(json(document));
+  }
+
   void serveDiscoveryBody(String body) {
     overriding(request().withMethod("GET").withPath(DISCOVERY_PATH), 200, body);
   }

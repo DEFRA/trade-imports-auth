@@ -172,4 +172,13 @@ class BeginSignInIT extends IntegrationBase {
 
     expectIdmUnavailableAndNothingKept();
   }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"issuer", "authorization_endpoint", "token_endpoint", "jwks_uri"})
+  void begin_shouldAnswerIdmUnavailableAndKeepNothing_whenAValueInIdmsDiscoveryDocumentIsBlank(
+      String blank) throws Exception {
+    idm.serveDiscoveryWithBlank(blank);
+
+    expectIdmUnavailableAndNothingKept();
+  }
 }

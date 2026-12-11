@@ -123,6 +123,19 @@ class IdmMetadataCacheTest {
   }
 
   @Test
+  void source_fetchesTheKeySetAgainOnlyOnceAndFindsNoKey_whenTheFreshSetStillHoldsNoKeyTheTokenAsksFor()
+      throws Exception {
+    Idm idm = idmAnswering(KEYS_URL, new JWKSet(keyNamed("key-other")).toString(), twice());
+    IdmKeys keys = new IdmKeys(idm.restClient(), idmKeptFor(Duration.ofMinutes(5)));
+    IdmDiscovery.Document document = new IdmDiscovery.Document("i", null, null, KEYS_URL);
+
+    List<JWK> found = keys.source(document).get(selecting("key-missing"), null);
+
+    idm.server().verify();
+    assertThat(found).isEmpty();
+  }
+
+  @Test
   void source_fetchesNothingMoreWhenTheKeptSetHoldsTheKeyTheTokenAsksFor() throws Exception {
     RSAKey held = keyNamed("key-held");
     Idm idm = idmAnswering(KEYS_URL, new JWKSet(held).toString(), once());

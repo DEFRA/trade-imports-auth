@@ -409,6 +409,8 @@ class CompleteSignInIT extends IntegrationBase {
         "{\"state\":\"state-1\",\"code\":\"\"}",
         "{\"state\":\"state-1\",\"code\":\"   \"}",
         "{\"state\":\"state-1\",\"code\":\"code-1\",\"error\":\"\"}",
+        "{\"state\":\"state-1\",\"error\":\"\"}",
+        "{\"state\":\"state-1\",\"error\":\"   \"}",
         "not json"
       })
   void complete_refusesABodyWithNoStateOrNotExactlyOneNonBlankCodeOrErrorWith400(String body)

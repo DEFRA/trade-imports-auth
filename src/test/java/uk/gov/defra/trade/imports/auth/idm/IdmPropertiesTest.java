@@ -42,7 +42,14 @@ class IdmPropertiesTest {
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"localhost:3200x", "http://localhost:3200/path", "/just-a-path"})
+  @ValueSource(
+      strings = {
+        "localhost:3200x",
+        "http://localhost:3200/path",
+        "/just-a-path",
+        "http://localhost:3200?x=1",
+        "http://localhost:3200#top"
+      })
   void binding_shouldStopStartUp_whenTheBrowserFacingOriginIsNotAnOrigin(String setting) {
     assertThatThrownBy(() -> boundWithBrowserFacingOrigin(setting))
         .isInstanceOf(BindException.class)

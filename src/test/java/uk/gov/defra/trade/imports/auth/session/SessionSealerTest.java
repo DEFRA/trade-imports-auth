@@ -22,6 +22,11 @@ class SessionSealerTest {
   }
 
   @Test
+  void seal_givesADifferentValue_whenItSealsTheSameSessionKeyAgain() {
+    assertThat(sealer.seal("session-key-1")).isNotEqualTo(sealer.seal("session-key-1"));
+  }
+
+  @Test
   void open_givesTheSessionKeyItSealed() {
     assertThat(sealer.open(sealer.seal("session-key-1"))).contains("session-key-1");
   }
