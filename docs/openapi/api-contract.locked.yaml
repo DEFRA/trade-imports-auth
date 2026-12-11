@@ -1,0 +1,417 @@
+openapi: 3.0.3
+info:
+  title: INS auth service (trade-imports-auth)
+  version: 0.1.0
+  description: |
+    The INS auth service's API, as the INS front door calls it to sign a user in,
+    and as a frontend serving a page calls it to check a session: today
+    ins-administration's `/next/session`, and the journey frontends in the design.
+
+    The auth service is the only OpenID Connect client of IDM (Defra Customer
+    Identity). The front door never talks to IDM: it begins a sign-in here, sends
+    the browser to the authorize URL this answers with, and completes the sign-in
+    here when IDM sends the browser back.
+
+    **Wire conventions:** camelCase JSON properties; RFC 9457
+    `application/problem+json` errors with a `code` naming the refusal, a camelCase
+    `traceId` when the caller sends the CDP tracing header (`x-cdp-request-id`),
+    and, on a 400, an `errors` map keyed by wire field or header name, or by
+    `codeOrError` for the rule that a completion names exactly one of `code` and
+    `error`.
+
+    **IDM unavailable:** when IDM cannot be reached, fails, or serves a discovery
+    document or key set this service cannot use, either sign-in call answers 502
+    with `code` `idm-unavailable`.
+
+    **Callers:** only INS services. Each call is meant to carry a CDP service token
+    in `Authorization`; this version does not check it.
+
+    **Secrets on the wire:** the binding value and the sealed session value, sent
+    back as `Ins-Session-Token`, are secrets. The auth service never logs them,
+    nor `code` or `state`; it logs a hash of `state` where it needs to name a
+    sign-in.
+
+    **Round trip:** a begun sign-in can be completed once, within 10 minutes of
+    beginning. Completing it uses it up, whether or not the completion succeeds.
+servers:
+  - url: http://localhost:8092
+    description: Local dev
+tags:
+  - name: sign-ins
+    description: Signing a user in through IDM
+  - name: sessions
+    description: Checking a signed-in user's session
+paths:
+  /sign-ins:
+    post:
+      tags:
+        - sign-ins
+      summary: Begin a sign-in
+      description: |
+        Creates the state, nonce, PKCE code verifier and binding value, and keeps
+        the sign-in round trip for 10 minutes, with the return path. Answers with
+        IDM's authorize URL, on the origin the browser can reach, and the binding
+        value, which the front door sets in the binding cookie.
+
+        The authorize URL asks for `openid offline_access` and
+        `response_mode=query`, carries the S256 PKCE challenge, and, when the
+        request names one, the `relationshipId` IDM pre-selects. With
+        `forceReselection` true it carries `forceReselection=true`.
+      operationId: begin-sign-in
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BeginSignInRequest"
+      responses:
+        "201":
+          description: Sign-in begun
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BeginSignInResponse"
+        "400":
+          description: The return path is not a path, the relationship id holds a character it cannot, or the body is malformed
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "502":
+          description: "`idm-unavailable`: IDM's discovery document cannot be used. Nothing is kept."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /sign-ins/completions:
+    post:
+      tags:
+        - sign-ins
+      summary: Complete a sign-in
+      description: |
+        Uses up the round trip `state` names, in one step. Then checks the binding
+        value, exchanges the code with IDM, validates the ID token (signature,
+        issuer, audience, expiry and nonce), and keeps the roles with status 3
+        (Complete, approved) at the token's `currentRelationshipId`. Creates the
+        session record and answers with the sealed session value, which the front
+        door sets in the session cookie, and the return path.
+
+        Refusals, each a problem with its `code`:
+
+        - **404 `sign-in-unknown`:** no round trip matches `state`. It expired, or
+          was already used. Nothing else is checked.
+        - **422 `sign-in-refused`:** the binding value is missing or different, IDM
+          sent an error instead of a code, IDM refused the code, or IDM answered
+          with an ID token that fails validation (no ID token, a bad signature,
+          another issuer or audience, expired, another nonce, a claim of the wrong
+          type, a missing or blank `sub`, `firstName`, `lastName` or
+          `currentRelationshipId`, no `relationships` or `roles` claim, or a null
+          entry in either). The round trip is used up.
+        - **422 `access-refused`:** the user has no role with status 3 at the
+          organisation they signed in for. The round trip is used up and the
+          tokens discarded.
+        - **422 `sign-in-inconsistent`:** the token's `currentRelationshipId` is
+          not one of its well-formed `relationships`, which name the organisation's
+          id and name. The round trip is used up and the tokens discarded.
+        - **502 `idm-unavailable`:** IDM cannot be reached, fails, or serves a
+          discovery document or key set this service cannot use, such as a key set
+          with no keys. The round trip is used up.
+
+        Malformed `relationships` and `roles` entries are left out, and logged.
+
+        No refusal creates a session record.
+      operationId: complete-sign-in
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CompleteSignInRequest"
+      responses:
+        "201":
+          description: Signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CompleteSignInResponse"
+        "400":
+          description: The body names neither a code nor an error, or names both, names a blank one, or is malformed
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          description: "`sign-in-unknown`"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          description: "`sign-in-refused`, `access-refused` or `sign-in-inconsistent`"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "502":
+          description: "`idm-unavailable`"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /sessions/checks:
+    post:
+      tags:
+        - sessions
+      summary: Check a session, and mark it seen on the user's own page load
+      description: |
+        A frontend serving a page checks the session its session cookie
+        names. It sends the cookie's sealed value in `Ins-Session-Token`, and
+        passes on the browser's `Sec-Fetch-Site`, `Sec-Fetch-Mode`,
+        `Sec-Fetch-Dest` and `Accept` as `Ins-Browser-Fetch-Site`,
+        `Ins-Browser-Fetch-Mode`, `Ins-Browser-Fetch-Dest` and
+        `Ins-Browser-Accept`. Not under the browser's names: a caller's own
+        HTTP client sets `Sec-Fetch-*` for its own request, and Node's `fetch`
+        sends `Sec-Fetch-Mode: cors` whatever it is given.
+
+        A session is live until it has gone unused for 30 minutes, or 8 hours
+        after sign-in, whichever comes first. A live session is answered with
+        the user's name, organisation and approved roles.
+
+        When the browser's request is the user's own page load, `lastSeenAt`
+        becomes now: a navigation (`Sec-Fetch-Mode` `navigate`,
+        `Sec-Fetch-Dest` `document`) that no other site started
+        (`Sec-Fetch-Site` `none` or `same-origin`) and whose `Accept` names
+        `text/html`. Any other request leaves `lastSeenAt` as it was.
+
+        Refusals, each a problem with its `code`:
+
+        - **401 `session-unknown`:** the token does not open with this
+          service's current sealing key, or no session matches it.
+        - **401 `session-expired`:** the session has gone unused for longer
+          than 30 minutes, or 8 hours have passed since sign-in.
+      operationId: check-and-mark-session
+      parameters:
+        - name: Ins-Session-Token
+          in: header
+          required: true
+          description: The session cookie's sealed value. A secret.
+          schema:
+            type: string
+        - name: Ins-Browser-Fetch-Site
+          in: header
+          required: false
+          description: The browser's `Sec-Fetch-Site`.
+          schema:
+            type: string
+        - name: Ins-Browser-Fetch-Mode
+          in: header
+          required: false
+          description: The browser's `Sec-Fetch-Mode`.
+          schema:
+            type: string
+        - name: Ins-Browser-Fetch-Dest
+          in: header
+          required: false
+          description: The browser's `Sec-Fetch-Dest`.
+          schema:
+            type: string
+        - name: Ins-Browser-Accept
+          in: header
+          required: false
+          description: The browser's `Accept`.
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The session is live
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SessionCheckResponse"
+        "400":
+          description: The `Ins-Session-Token` header is missing
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: "`session-unknown` or `session-expired`"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+components:
+  schemas:
+    BeginSignInRequest:
+      type: object
+      required:
+        - returnPath
+      properties:
+        returnPath:
+          type: string
+          description: |
+            The INS path to send the user to once signed in, with its query. It
+            starts with a single `/`. The front door has already checked it is an
+            INS path outside `/auth/`.
+          minLength: 1
+          maxLength: 2048
+          pattern: "^/(?![/\\\\]).*"
+          example: /gbn-ag/notifications/123
+        relationshipId:
+          type: string
+          description: |
+            A relationship for IDM to pre-select. Sent only when the front door
+            already knows one.
+          maxLength: 64
+          pattern: "^[A-Za-z0-9-]+$"
+          example: 0000000c-0000-4000-8000-000000000011
+        forceReselection:
+          type: boolean
+          description: |
+            True to have IDM show its organisation picker again, so the user can
+            choose another organisation. The front door sends it from the page
+            that refuses access at an organisation with no approved role.
+          default: false
+    BeginSignInResponse:
+      type: object
+      required:
+        - authorizeUrl
+        - bindingValue
+        - bindingExpiresAt
+      properties:
+        authorizeUrl:
+          type: string
+          format: uri
+          description: IDM's authorize URL, on the origin the browser can reach.
+        bindingValue:
+          type: string
+          description: |
+            Ties the callback to the browser that began the sign-in. The front door
+            sets it in the binding cookie and sends it back when completing.
+        bindingExpiresAt:
+          type: string
+          format: date-time
+          description: |
+            When the sign-in can no longer be completed. The front door's binding
+            cookie lives until then.
+          example: "2026-12-11T09:21:00Z"
+    CompleteSignInRequest:
+      type: object
+      required:
+        - state
+      description: Exactly one of `code` and `error`, neither of them blank.
+      properties:
+        state:
+          type: string
+          description: The `state` IDM sent back on the callback.
+          maxLength: 256
+        code:
+          type: string
+          description: The authorization code IDM sent back on the callback.
+          maxLength: 4096
+          pattern: "\\S"
+        error:
+          type: string
+          description: The `error` IDM sent back on the callback instead of a code.
+          maxLength: 256
+          pattern: "\\S"
+        errorDescription:
+          type: string
+          description: The `error_description` IDM sent with `error`, if any.
+          maxLength: 1024
+        bindingValue:
+          type: string
+          description: The binding cookie's value. Missing when the browser holds no binding cookie.
+          maxLength: 256
+    CompleteSignInResponse:
+      type: object
+      required:
+        - sealedSessionValue
+        - returnPath
+        - sessionAbsoluteExpiresAt
+      properties:
+        sealedSessionValue:
+          type: string
+          description: The session key, sealed. The front door sets it in the session cookie unchanged.
+        returnPath:
+          type: string
+          description: The return path the sign-in began with.
+          example: /gbn-ag/notifications/123
+        sessionAbsoluteExpiresAt:
+          type: string
+          format: date-time
+          description: |
+            When the session ends, however recently it was used. The front door's
+            session cookie lives until then.
+          example: "2026-12-11T17:12:00Z"
+    SessionCheckResponse:
+      type: object
+      required:
+        - displayName
+        - organisationId
+        - organisationName
+        - roles
+        - lastSeenAt
+      properties:
+        displayName:
+          type: string
+          description: The user's name.
+          example: Luke Skywalker
+        organisationId:
+          type: string
+          description: The organisation the user signed in for.
+        organisationName:
+          type: string
+          description: That organisation's name.
+          example: Rebels
+        roles:
+          type: array
+          description: The user's approved roles at that organisation.
+          items:
+            type: string
+          example:
+            - Notifier
+        lastSeenAt:
+          type: string
+          format: date-time
+          description: When the session was last used, after this check.
+          example: "2026-12-11T10:05:00Z"
+    Problem:
+      type: object
+      required:
+        - type
+        - title
+        - status
+      properties:
+        type:
+          type: string
+          format: uri-reference
+          example: https://api.cdp.defra.cloud/problems/sign-in-unknown
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        code:
+          type: string
+          description: The refusal, for the caller to act on.
+          enum:
+            - sign-in-unknown
+            - sign-in-refused
+            - access-refused
+            - sign-in-inconsistent
+            - idm-unavailable
+            - session-unknown
+            - session-expired
+        traceId:
+          type: string
+          description: The caller's CDP tracing header value. Present when the caller sends one.
+        errors:
+          type: object
+          description: |
+            On a 400, a message for each field at fault, keyed by wire field name, or
+            by `codeOrError` when a completion does not name exactly one of `code`
+            and `error`.
+          additionalProperties:
+            type: string

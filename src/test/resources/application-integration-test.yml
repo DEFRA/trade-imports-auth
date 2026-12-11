@@ -1,5 +1,5 @@
 server:
-  port: ${PORT:8085}
+  port: ${PORT:8092}
   shutdown: graceful
 
 spring:
@@ -9,7 +9,7 @@ spring:
     mongodb:
       uri: ${MONGO_URI:mongodb://localhost:27017}
       database: ${MONGO_DATABASE:trade-imports-auth}
-      auto-index-creation: true
+      auto-index-creation: false
       read-preference: ${MONGO_READ_PREFERENCE:secondary}
       write-concern: ${MONGO_WRITE_CONCERN:majority}
       connection-pool:
@@ -21,6 +21,25 @@ spring:
         enabled: false
   lifecycle:
     timeout-per-shutdown-phase: 30s
+
+idm:
+  browser-facing-origin: http://idm.browser.test
+  service-id: service-1
+  policy: b2c_1a_signupsignin
+  redirect-url: http://localhost:3004/auth/next/callback
+  # Fetched afresh for each sign-in, so each test serves its own.
+  metadata-cache-ttl: PT0S
+
+sign-in:
+  round-trip-lifetime: PT10M
+
+session:
+  idle-lifetime: PT30M
+  absolute-lifetime: PT8H
+  deletion-delay: PT24H
+  # Base64 of "integration-test-sealing-key-32b"
+  sealing-key: aW50ZWdyYXRpb24tdGVzdC1zZWFsaW5nLWtleS0zMmI=
+  sealing-key-version: "1"
 
 # CDP platform configuration
 cdp:
@@ -52,8 +71,6 @@ logging:
     org.mongodb.driver: ${LOGGING_LEVEL_ORG_MONGODB_DRIVER:WARN}
 
 # Actuator endpoints
-# Production: Only health endpoint exposed (secure by default)
-# Development: Use dev profile (application-local.yml) for debugging endpoints
 management:
   endpoints:
     web:
@@ -76,3 +93,7 @@ info:
     name: ${spring.application.name}
     version: ${cdp.service-version}
     environment: ${cdp.environment}
+
+springdoc:
+  api-docs:
+    enabled: true

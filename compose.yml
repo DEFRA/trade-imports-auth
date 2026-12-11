@@ -34,8 +34,10 @@ services:
 
   trade-imports-auth:
     build: ./
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     ports:
-      - '8085:8085'
+      - '8092:8092'
       - '5006:5005' # Java debug port
     depends_on:
       floci:
@@ -45,7 +47,7 @@ services:
     env_file:
       - 'compose/aws.env'
     environment:
-      PORT: 8085
+      PORT: 8092
 
       MONGO_URI: mongodb://mongodb:27017
 
@@ -54,6 +56,14 @@ services:
       AWS_EMF_AGENT_ENDPOINT: http://floci:4566
 
       LOG_LEVEL: DEBUG
+
+      # The workspace stack's IDM stub and the values it registers this service with
+      # (tim docker up --profile idm); without the stub running, sign-in fails with 502.
+      IDM_DISCOVERY_URL: http://host.docker.internal:3200/b2c_1a_signupsignin/.well-known/openid-configuration
+      IDM_BROWSER_FACING_ORIGIN: http://localhost:3200
+      IDM_CLIENT_SECRET: stack-auth-client-secret
+      # Base64 of "stack-only-session-sealing-key32", the stack's local-only key.
+      SESSION_SEALING_KEY: c3RhY2stb25seS1zZXNzaW9uLXNlYWxpbmcta2V5MzI=
 
       # Activates application-local.yml
       SPRING_PROFILES_ACTIVE: local

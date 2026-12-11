@@ -1,0 +1,56 @@
+name: E2E Tests
+
+# The service publishes no branch image, so this runs on the pull request
+# itself rather than after a branch image publishes.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: 'Branch name to probe for service images (defaults to current branch)'
+        required: false
+        type: string
+
+concurrency:
+  group: e2e-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+  checks: write
+  pull-requests: write
+
+jobs:
+  pending-status:
+    if: github.event_name == 'pull_request' && !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    steps:
+      - name: Report pending E2E check on PR
+        uses: DEFRA/trade-imports-workspace/.github/actions/report-e2e-status@main
+        with:
+          e2e-result: pending
+
+  e2e:
+    if: >
+      github.event_name == 'workflow_dispatch' ||
+      !github.event.pull_request.draft
+    uses: DEFRA/trade-imports-workspace/.github/workflows/e2e-tests.yml@main
+    with:
+      branch: ${{ inputs.branch || github.head_ref || github.ref_name }}
+      shard-total: 1
+    secrets: inherit
+
+  report-status:
+    needs: e2e
+    if: >
+      always() &&
+      github.event_name == 'pull_request' &&
+      !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    steps:
+      - name: Report E2E check run on PR
+        uses: DEFRA/trade-imports-workspace/.github/actions/report-e2e-status@main
+        with:
+          e2e-result: ${{ needs.e2e.result }}
+          report-url: ${{ needs.e2e.outputs.report-url }}
