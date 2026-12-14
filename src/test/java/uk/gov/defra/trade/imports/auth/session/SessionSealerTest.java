@@ -17,25 +17,25 @@ class SessionSealerTest {
       new SessionSealer(TestSessionProperties.withSealingKey(KEY_OF_32_BYTES, "2"));
 
   @Test
-  void seal_givesAValueThatStartsWithTheKeyVersion() {
+  void seal_shouldGiveAValueThatStartsWithTheKeyVersion() {
     String sealed = sealer.seal("session-key-1");
 
     assertThat(sealed).startsWith("2.");
   }
 
   @Test
-  void seal_givesADifferentValue_whenItSealsTheSameSessionKeyAgain() {
+  void seal_shouldGiveADifferentValue_whenItSealsTheSameSessionKeyAgain() {
     assertThat(sealer.seal("session-key-1")).isNotEqualTo(sealer.seal("session-key-1"));
   }
 
   @Test
-  void open_givesTheSessionKeyItSealed() {
+  void open_shouldGiveTheSessionKeyItSealed() {
     assertThat(sealer.open(sealer.seal("session-key-1")))
         .isEqualTo(new OpenedValue.SessionKey("session-key-1"));
   }
 
   @Test
-  void open_refusesAsFailingItsIntegrityCheck_whenAnotherKeySealedTheValue() {
+  void open_shouldRefuseAsFailingItsIntegrityCheck_whenAnotherKeySealedTheValue() {
     SessionSealer sealerWithAnotherKey =
         new SessionSealer(
             TestSessionProperties.withSealingKey(keyOf("another-sealing-key-of-32-bytes!"), "2"));
@@ -45,7 +45,7 @@ class SessionSealerTest {
   }
 
   @Test
-  void open_refusesNamingBothKeyVersions_whenTheValueWasSealedUnderAnotherVersion() {
+  void open_shouldRefuseNamingBothKeyVersions_whenTheValueWasSealedUnderAnotherVersion() {
     String sealed = sealer.seal("session-key-1");
 
     assertThat(sealer.open("3" + sealed.substring(1)))
@@ -53,7 +53,7 @@ class SessionSealerTest {
   }
 
   @Test
-  void open_refusesAsFailingItsIntegrityCheck_whenAValueSealedUnderAnotherVersionIsRelabelledWithThisOne() {
+  void open_shouldRefuseAsFailingItsIntegrityCheck_whenAValueSealedUnderAnotherVersionIsRelabelledWithThisOne() {
     SessionSealer sealerAtVersion3 =
         new SessionSealer(TestSessionProperties.withSealingKey(KEY_OF_32_BYTES, "3"));
     String sealedUnder2 = sealer.seal("session-key-1");
@@ -63,7 +63,7 @@ class SessionSealerTest {
   }
 
   @Test
-  void open_refusesAsFailingItsIntegrityCheck_whenThePayloadIsChanged() {
+  void open_shouldRefuseAsFailingItsIntegrityCheck_whenThePayloadIsChanged() {
     String sealed = sealer.seal("session-key-1");
     int middle = sealed.length() / 2;
     char changed = sealed.charAt(middle) == 'A' ? 'B' : 'A';
@@ -86,7 +86,7 @@ class SessionSealerTest {
         "a version far too long.AAAA|it was sealed under a key version that is not one, not 2",
         "v 1.AAAA|it was sealed under a key version that is not one, not 2"
       })
-  void open_refusesNamingWhatIsWrong_whenTheValueIsMalformed(String sealedValue, String reason) {
+  void open_shouldRefuseNamingWhatIsWrong_whenTheValueIsMalformed(String sealedValue, String reason) {
     assertThat(sealer.open(sealedValue)).isEqualTo(new OpenedValue.Refused(reason));
   }
 }

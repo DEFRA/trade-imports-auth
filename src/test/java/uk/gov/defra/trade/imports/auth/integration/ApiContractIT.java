@@ -83,7 +83,7 @@ class ApiContractIT extends IntegrationBase {
   }
 
   @Test
-  void liveApiDocsHaveTheLockedPathsMethodsAndOperationIds() throws Exception {
+  void liveApiDocs_shouldHaveTheLockedPathsMethodsAndOperationIds() throws Exception {
     Function<Map<String, Object>, Object> operationId = operation -> operation.get("operationId");
 
     assertThat(byPathAndMethod(liveApiDocs(), operationId))
@@ -91,7 +91,7 @@ class ApiContractIT extends IntegrationBase {
   }
 
   @Test
-  void liveApiDocsHaveTheLockedTags() throws Exception {
+  void liveApiDocs_shouldHaveTheLockedTags() throws Exception {
     Function<Map<String, Object>, Object> tags = operation -> operation.get("tags");
     Map<String, Object> live = liveApiDocs();
     Map<String, Object> locked = lockedContract();
@@ -102,7 +102,7 @@ class ApiContractIT extends IntegrationBase {
 
   @Test
   @SuppressWarnings("unchecked")
-  void liveApiDocsHaveTheLockedResponseCodes() throws Exception {
+  void liveApiDocs_shouldHaveTheLockedResponseCodes() throws Exception {
     Function<Map<String, Object>, Set<String>> responseCodes =
         operation -> new TreeSet<>(((Map<String, Object>) operation.get("responses")).keySet());
 
@@ -152,21 +152,21 @@ class ApiContractIT extends IntegrationBase {
   }
 
   @Test
-  void liveApiDocsHaveTheLockedHeaderParametersAndWhetherEachIsRequired() throws Exception {
+  void liveApiDocs_shouldHaveTheLockedHeaderParametersAndWhetherEachIsRequired() throws Exception {
     assertThat(byPathAndMethod(liveApiDocs(), ApiContractIT::headerParametersAndWhetherRequiredOf))
         .isEqualTo(
             byPathAndMethod(lockedContract(), ApiContractIT::headerParametersAndWhetherRequiredOf));
   }
 
   @Test
-  void liveApiDocsDescribeEachErrorAnswerWithTheLockedSchema() throws Exception {
+  void liveApiDocs_shouldDescribeEachErrorAnswerWithTheLockedSchema() throws Exception {
     assertThat(byPathAndMethod(liveApiDocs(), ApiContractIT::errorAnswerSchemasOf))
         .isEqualTo(byPathAndMethod(lockedContract(), ApiContractIT::errorAnswerSchemasOf));
   }
 
   @Test
   @SuppressWarnings("unchecked")
-  void liveApiDocsHaveTheLockedRefusalCodes() throws Exception {
+  void liveApiDocs_shouldHaveTheLockedRefusalCodes() throws Exception {
     Function<Map<String, Object>, Set<String>> codes =
         doc ->
             new TreeSet<>(
@@ -189,7 +189,7 @@ class ApiContractIT extends IntegrationBase {
 
   @ParameterizedTest
   @MethodSource("lockedSchemaNames")
-  void liveApiDocsHaveTheLockedPropertyNames(String schema) throws Exception {
+  void liveApiDocs_shouldHaveTheLockedPropertyNames(String schema) throws Exception {
     Set<String> live =
         new TreeSet<>(mapAt(liveApiDocs(), "components", "schemas", schema, "properties").keySet());
     Set<String> locked =
@@ -201,7 +201,7 @@ class ApiContractIT extends IntegrationBase {
 
   @ParameterizedTest
   @MethodSource("lockedSchemaNames")
-  void liveApiDocsHaveTheLockedRequiredProperties(String schema) throws Exception {
+  void liveApiDocs_shouldHaveTheLockedRequiredProperties(String schema) throws Exception {
     assertThat(requiredOf(liveApiDocs(), schema)).isEqualTo(requiredOf(lockedContract(), schema));
   }
 }

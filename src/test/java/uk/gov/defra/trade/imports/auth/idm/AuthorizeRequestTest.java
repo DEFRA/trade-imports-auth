@@ -31,7 +31,7 @@ class AuthorizeRequestTest {
   }
 
   @Test
-  void urlFor_asksIdmForACodeWithPkceStateAndNonce() {
+  void urlFor_shouldAskIdmForACodeWithPkceStateAndNonce() {
     URI url =
         new AuthorizeRequest("state-1", "nonce-1", "challenge-1", null, false)
             .urlFor(AUTHORIZATION_ENDPOINT, idmSettings());
@@ -55,7 +55,7 @@ class AuthorizeRequestTest {
   }
 
   @Test
-  void urlFor_movesTheEndpointToTheBrowserFacingOrigin() {
+  void urlFor_shouldMoveTheEndpointToTheBrowserFacingOrigin() {
     URI url =
         new AuthorizeRequest("state-1", "nonce-1", "challenge-1", null, false)
             .urlFor(
@@ -68,7 +68,7 @@ class AuthorizeRequestTest {
   }
 
   @Test
-  void urlFor_encodesEachValueSoItArrivesAtIdmUnchanged() {
+  void urlFor_shouldEncodeEachValueSoItArrivesAtIdmUnchanged() {
     String awkward = "{x} a+b&c=d";
 
     URI url =
@@ -85,7 +85,7 @@ class AuthorizeRequestTest {
   }
 
   @Test
-  void urlFor_asksIdmToPreSelectTheRelationshipAndShowItsPickerAgain() {
+  void urlFor_shouldAskIdmToPreSelectTheRelationshipAndShowItsPickerAgain() {
     URI url =
         new AuthorizeRequest("state-1", "nonce-1", "challenge-1", "relationship-1", true)
             .urlFor(AUTHORIZATION_ENDPOINT, idmSettings());

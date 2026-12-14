@@ -13,7 +13,7 @@ class SignInRecordsTest {
   private static final String SEALED = "1.sealed-value-1";
 
   @Test
-  void beginSignInResponse_printsTheBindingExpiryWithTheAuthorizeUrlAndBindingValueRedacted() {
+  void beginSignInResponse_shouldPrintTheBindingExpiryWithTheAuthorizeUrlAndBindingValueRedacted() {
     String printed =
         new BeginSignInResponse(
                 "http://idm.test/authorize?state=" + STATE, BINDING, Instant.EPOCH)
@@ -26,7 +26,7 @@ class SignInRecordsTest {
   }
 
   @Test
-  void completeSignInRequest_printsEveryComponentWithTheStateCodeAndBindingValueRedacted() {
+  void completeSignInRequest_shouldPrintEveryComponentWithTheStateCodeAndBindingValueRedacted() {
     String printed = new CompleteSignInRequest(STATE, CODE, null, null, BINDING).toString();
 
     assertThat(printed)
@@ -36,7 +36,7 @@ class SignInRecordsTest {
   }
 
   @Test
-  void completeSignInRequest_printsIdmsErrorAndItsDescription_andNoRedactionForAMissingCodeOrBindingValue() {
+  void completeSignInRequest_shouldPrintIdmsErrorAndItsDescriptionWithNoRedaction_whenTheCodeAndBindingValueAreMissing() {
     String printed =
         new CompleteSignInRequest(STATE, null, "access_denied", "AADB2C90091", null).toString();
 
@@ -47,7 +47,7 @@ class SignInRecordsTest {
   }
 
   @Test
-  void completeSignInResponse_printsTheReturnPathAndAbsoluteExpiryWithTheSealedValueRedacted() {
+  void completeSignInResponse_shouldPrintTheReturnPathAndAbsoluteExpiryWithTheSealedValueRedacted() {
     String printed = new CompleteSignInResponse(SEALED, "/gbn-ag", Instant.EPOCH).toString();
 
     assertThat(printed)

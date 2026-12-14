@@ -96,7 +96,7 @@ class CompleteSignInIT extends IntegrationBase {
   }
 
   @Test
-  void complete_createsTheSessionAtTheChosenOrganisationWithItsApprovedRoles() throws Exception {
+  void complete_shouldCreateTheSessionAtTheChosenOrganisationWithItsApprovedRoles() throws Exception {
     Begun begun = beginSignIn();
     idm.answerCode(CODE, IdmStub.lukeAtRebelsWithNonce(begun.roundTrip().nonce()).build());
 
@@ -132,7 +132,7 @@ class CompleteSignInIT extends IntegrationBase {
   }
 
   @Test
-  void complete_exchangesTheCodeWithTheClientSecretAndTheSignInsCodeVerifier() throws Exception {
+  void complete_shouldExchangeTheCodeWithTheClientSecretAndTheSignInsCodeVerifier() throws Exception {
     Begun begun = beginSignIn();
     idm.answerCode(CODE, IdmStub.lukeAtRebelsWithNonce(begun.roundTrip().nonce()).build());
 
@@ -155,7 +155,7 @@ class CompleteSignInIT extends IntegrationBase {
   }
 
   @Test
-  void complete_answersSignInUnknownWithTheTraceIdWhenNoRoundTripMatchesTheState()
+  void complete_shouldAnswerSignInUnknownWithTheTraceId_whenNoRoundTripMatchesTheState()
       throws Exception {
     ResultActions result =
         mockMvc.perform(
@@ -167,7 +167,7 @@ class CompleteSignInIT extends IntegrationBase {
   }
 
   @Test
-  void complete_answersSignInUnknownWhenTheCallbackRepeats() throws Exception {
+  void complete_shouldAnswerSignInUnknown_whenTheCallbackRepeats() throws Exception {
     Begun begun = beginSignIn();
     idm.answerCode(CODE, IdmStub.lukeAtRebelsWithNonce(begun.roundTrip().nonce()).build());
     completeWithCode(begun).andExpect(status().isCreated());
@@ -177,7 +177,7 @@ class CompleteSignInIT extends IntegrationBase {
   }
 
   @Test
-  void complete_answersSignInUnknownAndUsesUpTheRoundTripWhenItsDeleteAtHasPassed()
+  void complete_shouldAnswerSignInUnknownAndUseUpTheRoundTrip_whenItsDeleteAtHasPassed()
       throws Exception {
     Instant now = Instant.now();
     roundTrips.insert(
@@ -198,7 +198,7 @@ class CompleteSignInIT extends IntegrationBase {
   }
 
   @Test
-  void complete_answersSignInRefusedWithoutAskingIdmAndUsesUpTheRoundTripWhenTheBindingValueIsMissing()
+  void complete_shouldAnswerSignInRefusedWithoutAskingIdmAndUseUpTheRoundTrip_whenTheBindingValueIsMissing()
       throws Exception {
     Begun begun = beginSignIn();
     idm.answerCode(CODE, IdmStub.lukeAtRebelsWithNonce(begun.roundTrip().nonce()).build());
@@ -210,7 +210,7 @@ class CompleteSignInIT extends IntegrationBase {
   }
 
   @Test
-  void complete_answersSignInRefusedWithoutAskingIdmWhenTheBindingValueIsDifferent()
+  void complete_shouldAnswerSignInRefusedWithoutAskingIdm_whenTheBindingValueIsDifferent()
       throws Exception {
     Begun begun = beginSignIn();
     idm.answerCode(CODE, IdmStub.lukeAtRebelsWithNonce(begun.roundTrip().nonce()).build());
@@ -224,7 +224,7 @@ class CompleteSignInIT extends IntegrationBase {
   }
 
   @Test
-  void complete_answersSignInRefusedWithoutAskingIdmWhenIdmSentAnError() throws Exception {
+  void complete_shouldAnswerSignInRefusedWithoutAskingIdm_whenIdmSentAnError() throws Exception {
     Begun begun = beginSignIn();
 
     expectRefusal(
@@ -241,7 +241,7 @@ class CompleteSignInIT extends IntegrationBase {
   }
 
   @Test
-  void complete_answersSignInRefusedWhenIdmRefusesTheCode() throws Exception {
+  void complete_shouldAnswerSignInRefused_whenIdmRefusesTheCode() throws Exception {
     Begun begun = beginSignIn();
     idm.refuseCodeWithInvalidGrant(CODE);
 
@@ -249,7 +249,7 @@ class CompleteSignInIT extends IntegrationBase {
   }
 
   @Test
-  void complete_answersSignInRefusedWhenTheIdTokenIsNotSignedByIdm() throws Exception {
+  void complete_shouldAnswerSignInRefused_whenTheIdTokenIsNotSignedByIdm() throws Exception {
     Begun begun = beginSignIn();
     idm.answerCodeSignedByAnUnpublishedKeyUnderThePublishedKeyId(
         CODE, IdmStub.lukeAtRebelsWithNonce(begun.roundTrip().nonce()).build());
@@ -259,7 +259,7 @@ class CompleteSignInIT extends IntegrationBase {
   }
 
   @Test
-  void complete_answersSignInRefusedWhenTheIdTokenCarriesAnotherNonce() throws Exception {
+  void complete_shouldAnswerSignInRefused_whenTheIdTokenCarriesAnotherNonce() throws Exception {
     Begun begun = beginSignIn();
     idm.answerCode(CODE, IdmStub.lukeAtRebelsWithNonce("another-nonce").build());
 
@@ -267,7 +267,7 @@ class CompleteSignInIT extends IntegrationBase {
   }
 
   @Test
-  void complete_answersSignInRefusedWhenTheIdTokenIsForAnotherClient() throws Exception {
+  void complete_shouldAnswerSignInRefused_whenTheIdTokenIsForAnotherClient() throws Exception {
     Begun begun = beginSignIn();
     idm.answerCode(
         CODE, IdmStub.lukeAtRebelsWithNonce(begun.roundTrip().nonce()).audience("another-client").build());
@@ -276,7 +276,7 @@ class CompleteSignInIT extends IntegrationBase {
   }
 
   @Test
-  void complete_answersSignInRefusedWhenTheIdTokenIsFromAnotherIssuer() throws Exception {
+  void complete_shouldAnswerSignInRefused_whenTheIdTokenIsFromAnotherIssuer() throws Exception {
     Begun begun = beginSignIn();
     idm.answerCode(
         CODE,
@@ -286,7 +286,7 @@ class CompleteSignInIT extends IntegrationBase {
   }
 
   @Test
-  void complete_answersSignInRefusedWhenTheIdTokenHasExpired() throws Exception {
+  void complete_shouldAnswerSignInRefused_whenTheIdTokenHasExpired() throws Exception {
     Begun begun = beginSignIn();
     idm.answerCode(
         CODE,
@@ -298,7 +298,7 @@ class CompleteSignInIT extends IntegrationBase {
   }
 
   @Test
-  void complete_answersIdmUnusableAndUsesUpTheRoundTripWhenIdmsTokenEndpointFails()
+  void complete_shouldAnswerIdmUnusableAndUseUpTheRoundTrip_whenIdmsTokenEndpointFails()
       throws Exception {
     Begun begun = beginSignIn();
     idm.failTokenEndpoint();
@@ -310,7 +310,7 @@ class CompleteSignInIT extends IntegrationBase {
 
   @ParameterizedTest
   @ValueSource(strings = {"not a key set", "", "{\"keys\":[]}"})
-  void complete_answersIdmUnusableWhenIdmsKeySetHoldsNoUsableKey(String keySet)
+  void complete_shouldAnswerIdmUnusable_whenIdmsKeySetHoldsNoUsableKey(String keySet)
       throws Exception {
     Begun begun = beginSignIn();
     idm.answerCode(CODE, IdmStub.lukeAtRebelsWithNonce(begun.roundTrip().nonce()).build());
@@ -320,7 +320,7 @@ class CompleteSignInIT extends IntegrationBase {
   }
 
   @Test
-  void complete_answersSignInRefusedWhenIdmsTokenResponseHoldsNoIdToken() throws Exception {
+  void complete_shouldAnswerSignInRefused_whenIdmsTokenResponseHoldsNoIdToken() throws Exception {
     Begun begun = beginSignIn();
     idm.answerEveryCodeWith("{\"token_type\":\"Bearer\",\"access_token\":\"opaque\"}");
 
@@ -329,7 +329,7 @@ class CompleteSignInIT extends IntegrationBase {
 
   @ParameterizedTest
   @ValueSource(strings = {"relationships", "roles"})
-  void complete_answersSignInRefusedWhenAListClaimIsNotAList(String claim) throws Exception {
+  void complete_shouldAnswerSignInRefused_whenAListClaimIsNotAList(String claim) throws Exception {
     Begun begun = beginSignIn();
     idm.answerCode(
         CODE,
@@ -340,7 +340,7 @@ class CompleteSignInIT extends IntegrationBase {
 
   @ParameterizedTest
   @ValueSource(strings = {"relationships", "roles"})
-  void complete_answersSignInRefusedAndCreatesNoSessionWhenAListClaimHoldsANullEntry(String claim)
+  void complete_shouldAnswerSignInRefusedAndCreateNoSession_whenAListClaimHoldsANullEntry(String claim)
       throws Exception {
     Begun begun = beginSignIn();
     idm.answerCode(
@@ -366,7 +366,7 @@ class CompleteSignInIT extends IntegrationBase {
         "relationships",
         "roles"
       })
-  void complete_answersSignInRefusedAndCreatesNoSessionWhenTheIdTokenLacksAClaim(String claim)
+  void complete_shouldAnswerSignInRefusedAndCreateNoSession_whenTheIdTokenLacksAClaim(String claim)
       throws Exception {
     Begun begun = beginSignIn();
     idm.answerCode(CODE, IdmStub.lukeAtRebelsWithNonce(begun.roundTrip().nonce()).claim(claim, null).build());
@@ -377,7 +377,7 @@ class CompleteSignInIT extends IntegrationBase {
 
   @ParameterizedTest
   @ValueSource(strings = {"sub", "firstName", "lastName", "currentRelationshipId"})
-  void complete_answersSignInRefusedAndCreatesNoSessionWhenANamingClaimIsBlank(String claim)
+  void complete_shouldAnswerSignInRefusedAndCreateNoSession_whenANamingClaimIsBlank(String claim)
       throws Exception {
     Begun begun = beginSignIn();
     idm.answerCode(CODE, IdmStub.lukeAtRebelsWithNonce(begun.roundTrip().nonce()).claim(claim, " ").build());
@@ -387,7 +387,7 @@ class CompleteSignInIT extends IntegrationBase {
   }
 
   @Test
-  void complete_answersAccessRefusedWhenNoRoleAtTheChosenOrganisationIsApproved()
+  void complete_shouldAnswerAccessRefused_whenNoRoleAtTheChosenOrganisationIsApproved()
       throws Exception {
     Begun begun = beginSignIn();
     idm.answerCode(
@@ -401,7 +401,7 @@ class CompleteSignInIT extends IntegrationBase {
   }
 
   @Test
-  void complete_answersSignInInconsistentWhenTheCurrentRelationshipIsNotAmongTheTokensRelationships()
+  void complete_shouldAnswerSignInInconsistent_whenTheCurrentRelationshipIsNotAmongTheTokensRelationships()
       throws Exception {
     Begun begun = beginSignIn();
     idm.answerCode(
@@ -428,7 +428,7 @@ class CompleteSignInIT extends IntegrationBase {
         "{\"state\":\"state-1\",\"error\":\"   \"}",
         "not json"
       })
-  void complete_refusesABodyWithNoStateOrNotExactlyOneNonBlankCodeOrErrorWith400(String body)
+  void complete_shouldRefuseWith400_whenTheBodyHasNoStateOrNotExactlyOneNonBlankCodeOrError(String body)
       throws Exception {
     mockMvc
         .perform(
