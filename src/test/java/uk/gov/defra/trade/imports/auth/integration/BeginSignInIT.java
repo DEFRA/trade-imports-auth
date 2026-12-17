@@ -36,7 +36,7 @@ class BeginSignInIT extends IntegrationBase {
     idm.serveDiscoveryAndKeys();
   }
 
-  private void expectIdmUnusableAndNothingKept() throws Exception {
+  private void beginSignInExpectingIdmUnusableAndNothingKept() throws Exception {
     mockMvc
         .perform(
             post("/sign-ins").contentType(MediaType.APPLICATION_JSON).content("{\"returnPath\":\"/\"}"))
@@ -153,7 +153,7 @@ class BeginSignInIT extends IntegrationBase {
       throws Exception {
     idm.failDiscovery();
 
-    expectIdmUnusableAndNothingKept();
+    beginSignInExpectingIdmUnusableAndNothingKept();
   }
 
   @Test
@@ -161,7 +161,7 @@ class BeginSignInIT extends IntegrationBase {
       throws Exception {
     idm.serveDiscoveryBody("");
 
-    expectIdmUnusableAndNothingKept();
+    beginSignInExpectingIdmUnusableAndNothingKept();
   }
 
   @ParameterizedTest
@@ -170,7 +170,7 @@ class BeginSignInIT extends IntegrationBase {
       String missingField) throws Exception {
     idm.serveDiscoveryWithout(missingField);
 
-    expectIdmUnusableAndNothingKept();
+    beginSignInExpectingIdmUnusableAndNothingKept();
   }
 
   @ParameterizedTest
@@ -179,6 +179,6 @@ class BeginSignInIT extends IntegrationBase {
       String blankField) throws Exception {
     idm.serveDiscoveryWithBlank(blankField);
 
-    expectIdmUnusableAndNothingKept();
+    beginSignInExpectingIdmUnusableAndNothingKept();
   }
 }

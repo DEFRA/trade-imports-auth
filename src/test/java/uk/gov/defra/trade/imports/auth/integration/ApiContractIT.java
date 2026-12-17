@@ -127,22 +127,22 @@ class ApiContractIT extends IntegrationBase {
   }
 
   @SuppressWarnings("unchecked")
-  private static Map<String, Object> errorAnswerSchemasOf(Map<String, Object> operation) {
+  private static Map<String, Object> errorResponseSchemasOf(Map<String, Object> operation) {
     Map<String, Object> schemas = new TreeMap<>();
     ((Map<String, Object>) operation.get("responses"))
         .forEach(
             (status, response) -> {
               if (status.startsWith("4") || status.startsWith("5")) {
-                schemas.putAll(schemasOfAnswer(status, (Map<String, Object>) response));
+                schemas.putAll(schemasOfResponse(status, (Map<String, Object>) response));
               }
             });
     return schemas;
   }
 
   @SuppressWarnings("unchecked")
-  private static Map<String, Object> schemasOfAnswer(String status, Map<String, Object> answer) {
+  private static Map<String, Object> schemasOfResponse(String status, Map<String, Object> response) {
     Map<String, Object> schemas = new TreeMap<>();
-    ((Map<String, Object>) answer.get("content"))
+    ((Map<String, Object>) response.get("content"))
         .forEach(
             (mediaType, media) ->
                 schemas.put(
@@ -159,9 +159,9 @@ class ApiContractIT extends IntegrationBase {
   }
 
   @Test
-  void liveApiDocs_shouldDescribeEachErrorAnswerWithTheLockedSchema() throws Exception {
-    assertThat(byPathAndMethod(liveApiDocs(), ApiContractIT::errorAnswerSchemasOf))
-        .isEqualTo(byPathAndMethod(lockedContract(), ApiContractIT::errorAnswerSchemasOf));
+  void liveApiDocs_shouldDescribeEachErrorResponseWithTheLockedSchema() throws Exception {
+    assertThat(byPathAndMethod(liveApiDocs(), ApiContractIT::errorResponseSchemasOf))
+        .isEqualTo(byPathAndMethod(lockedContract(), ApiContractIT::errorResponseSchemasOf));
   }
 
   @Test
