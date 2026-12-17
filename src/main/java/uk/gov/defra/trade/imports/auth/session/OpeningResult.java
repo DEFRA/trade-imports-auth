@@ -1,14 +1,14 @@
 package uk.gov.defra.trade.imports.auth.session;
 
 /** What opening a sealed value gave: the session key, or why it did not open. */
-public sealed interface OpenedValue {
+public sealed interface OpeningResult {
 
   /**
    * The value opened.
    *
    * @param sessionKey the session key it sealed
    */
-  record SessionKey(String sessionKey) implements OpenedValue {
+  record SessionKey(String sessionKey) implements OpeningResult {
 
     @Override
     public String toString() {
@@ -19,7 +19,7 @@ public sealed interface OpenedValue {
   /**
    * The value did not open.
    *
-   * @param reason why, naming no part of the value but a key version this service could use
+   * @param reason why the value did not open
    */
-  record Refused(String reason) implements OpenedValue {}
+  record Refused(String reason) implements OpeningResult {}
 }

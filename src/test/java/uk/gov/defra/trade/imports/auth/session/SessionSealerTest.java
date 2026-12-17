@@ -10,8 +10,8 @@ import org.junit.jupiter.params.provider.CsvSource;
 
 class SessionSealerTest {
 
-  private static final OpenedValue FAILS_ITS_INTEGRITY_CHECK =
-      new OpenedValue.Refused("it fails its integrity check: altered, or sealed with another key");
+  private static final OpeningResult FAILS_ITS_INTEGRITY_CHECK =
+      new OpeningResult.Refused("it fails its integrity check: altered, or sealed with another key");
 
   private final SessionSealer sealer =
       new SessionSealer(TestSessionProperties.withSealingKey(KEY_OF_32_BYTES, "2"));
@@ -31,7 +31,7 @@ class SessionSealerTest {
   @Test
   void open_shouldGiveTheSessionKeyItSealed() {
     assertThat(sealer.open(sealer.seal("session-key-1")))
-        .isEqualTo(new OpenedValue.SessionKey("session-key-1"));
+        .isEqualTo(new OpeningResult.SessionKey("session-key-1"));
   }
 
   @Test
@@ -45,11 +45,11 @@ class SessionSealerTest {
   }
 
   @Test
-  void open_shouldRefuseNamingBothKeyVersions_whenTheValueWasSealedUnderAnotherVersion() {
+  void open_shouldRefuseNamingBothKeyVersions_whenTheValueCarriesAnotherKeyVersion() {
     String sealed = sealer.seal("session-key-1");
 
     assertThat(sealer.open("3" + sealed.substring(1)))
-        .isEqualTo(new OpenedValue.Refused("it was sealed under key version 3, not 2"));
+        .isEqualTo(new OpeningResult.Refused("it was sealed under key version 3, not 2"));
   }
 
   @Test
@@ -83,10 +83,11 @@ class SessionSealerTest {
         "2.|it is too short to hold an IV and a tag",
         "2.AAAA|it is too short to hold an IV and a tag",
         "2.not base64!|it is not Base64url after its key version",
-        "a version far too long.AAAA|it was sealed under a key version that is not one, not 2",
-        "v 1.AAAA|it was sealed under a key version that is not one, not 2"
+        "abcdefghijklmnop.AAAA|it was sealed under key version abcdefghijklmnop, not 2",
+        "abcdefghijklmnopq.AAAA|it was sealed under a key version too long or unprintable to show, not 2",
+        "v 1.AAAA|it was sealed under a key version too long or unprintable to show, not 2"
       })
   void open_shouldRefuseNamingWhatIsWrong_whenTheValueIsMalformed(String sealedValue, String reason) {
-    assertThat(sealer.open(sealedValue)).isEqualTo(new OpenedValue.Refused(reason));
+    assertThat(sealer.open(sealedValue)).isEqualTo(new OpeningResult.Refused(reason));
   }
 }

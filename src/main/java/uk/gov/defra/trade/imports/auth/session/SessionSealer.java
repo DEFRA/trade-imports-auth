@@ -60,33 +60,33 @@ public class SessionSealer {
    * @return the session key, or why the value did not open: sealed under another key version,
    *     malformed, or altered
    */
-  public OpenedValue open(String sealedValue) {
+  public OpeningResult open(String sealedValue) {
     int tagBytes = TAG_BITS / Byte.SIZE;
     String[] versionAndSealed = sealedValue.split("\\.", 2);
     if (versionAndSealed.length != 2) {
-      return new OpenedValue.Refused("it has no key version");
+      return new OpeningResult.Refused("it has no key version");
     }
     if (!versionAndSealed[0].equals(keyVersion)) {
-      return new OpenedValue.Refused(
+      return new OpeningResult.Refused(
           "it was sealed under " + keyVersionNamed(versionAndSealed[0]) + ", not " + keyVersion);
     }
     byte[] ivAndSealed;
     try {
       ivAndSealed = Base64.getUrlDecoder().decode(versionAndSealed[1]);
     } catch (IllegalArgumentException e) {
-      return new OpenedValue.Refused("it is not Base64url after its key version");
+      return new OpeningResult.Refused("it is not Base64url after its key version");
     }
     if (ivAndSealed.length < IV_BYTES + tagBytes) {
-      return new OpenedValue.Refused("it is too short to hold an IV and a tag");
+      return new OpeningResult.Refused("it is too short to hold an IV and a tag");
     }
     try {
       Cipher cipher = Cipher.getInstance(CIPHER);
       cipher.init(Cipher.DECRYPT_MODE, key, new GCMParameterSpec(TAG_BITS, ivAndSealed, 0, IV_BYTES));
       cipher.updateAAD(keyVersion.getBytes(StandardCharsets.US_ASCII));
       byte[] sessionKey = cipher.doFinal(ivAndSealed, IV_BYTES, ivAndSealed.length - IV_BYTES);
-      return new OpenedValue.SessionKey(new String(sessionKey, StandardCharsets.US_ASCII));
+      return new OpeningResult.SessionKey(new String(sessionKey, StandardCharsets.US_ASCII));
     } catch (AEADBadTagException e) {
-      return new OpenedValue.Refused("it fails its integrity check: altered, or sealed with another key");
+      return new OpeningResult.Refused("it fails its integrity check: altered, or sealed with another key");
     } catch (GeneralSecurityException e) {
       throw new IllegalStateException("Could not open a sealed value", e);
     }
@@ -96,6 +96,6 @@ public class SessionSealer {
     int longestVersionShown = 16;
     boolean isPrintableVersion =
         version.length() <= longestVersionShown && version.matches("[!-\\-/-~]+");
-    return isPrintableVersion ? "key version " + version : "a key version that is not one";
+    return isPrintableVersion ? "key version " + version : "a key version too long or unprintable to show";
   }
 }

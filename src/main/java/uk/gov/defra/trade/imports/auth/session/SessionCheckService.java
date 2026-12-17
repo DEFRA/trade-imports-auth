@@ -52,8 +52,8 @@ public class SessionCheckService {
   private Session loadLiveSession(String sessionToken) {
     String sessionKeyHash =
         switch (sealer.open(sessionToken)) {
-          case OpenedValue.SessionKey(String sessionKey) -> Sha256.base64Url(sessionKey);
-          case OpenedValue.Refused(String reason) -> {
+          case OpeningResult.SessionKey(String sessionKey) -> Sha256.base64Url(sessionKey);
+          case OpeningResult.Refused(String reason) -> {
             log.info("Session check refused: the session token does not open: {}", reason);
             throw SessionRefusal.unknown();
           }

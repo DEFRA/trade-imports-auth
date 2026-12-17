@@ -30,7 +30,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.ResultActions;
-import uk.gov.defra.trade.imports.auth.session.OpenedValue;
+import uk.gov.defra.trade.imports.auth.session.OpeningResult;
 import uk.gov.defra.trade.imports.auth.session.SessionSealer;
 import uk.gov.defra.trade.imports.auth.session.Session;
 import uk.gov.defra.trade.imports.auth.session.SessionRepository;
@@ -92,7 +92,7 @@ class CompleteSignInIT extends IntegrationBase {
   }
 
   private String sessionKeyIn(String sealedValue) {
-    return ((OpenedValue.SessionKey) sealer.open(sealedValue)).sessionKey();
+    return ((OpeningResult.SessionKey) sealer.open(sealedValue)).sessionKey();
   }
 
   @Test
