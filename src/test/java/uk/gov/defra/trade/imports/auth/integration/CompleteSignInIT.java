@@ -354,6 +354,22 @@ class CompleteSignInIT extends IntegrationBase {
   }
 
   @ParameterizedTest
+  @ValueSource(strings = {"relationships", "roles"})
+  void complete_shouldAnswerSignInRefusedAndCreateNoSession_whenAListClaimIsNull(String claim)
+      throws Exception {
+    Begun begun = beginSignIn();
+    idm.answerCode(
+        CODE,
+        IdmStub.lukeAtRebelsWithNonce(begun.roundTrip().nonce())
+            .claim(claim, null)
+            .serializeNullClaims(true)
+            .build());
+
+    expectRefusal(completeWithCode(begun), 422, "sign-in-refused");
+    assertThat(sessions.count()).isZero();
+  }
+
+  @ParameterizedTest
   @ValueSource(
       strings = {
         "sub",

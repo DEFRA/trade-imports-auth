@@ -75,7 +75,10 @@ public class IdmTokens {
 
   private static List<String> listClaim(JWTClaimsSet claims, String name) throws ParseException {
     List<String> entries = claims.getStringListClaim(name);
-    if (entries != null && entries.stream().anyMatch(Objects::isNull)) {
+    if (entries == null) {
+      throw new UnusableTokenAnswer("IDM's ID token has no list in " + name);
+    }
+    if (entries.stream().anyMatch(Objects::isNull)) {
       throw new UnusableTokenAnswer("IDM's ID token has a null entry in " + name);
     }
     return entries;
