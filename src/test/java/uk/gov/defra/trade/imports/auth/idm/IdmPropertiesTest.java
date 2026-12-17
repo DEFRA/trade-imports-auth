@@ -2,10 +2,9 @@ package uk.gov.defra.trade.imports.auth.idm;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static uk.gov.defra.trade.imports.auth.idm.FakeIdm.idmSettingsAsConfiguration;
 
 import java.net.URI;
-import java.util.HashMap;
-import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -16,29 +15,21 @@ import org.springframework.boot.context.properties.source.MapConfigurationProper
 class IdmPropertiesTest {
 
   private static IdmProperties boundWithBrowserFacingOrigin(String browserFacingOrigin) {
-    Map<String, String> settings = new HashMap<>();
-    settings.put("idm.discovery-url", "http://idm.test/discovery");
-    settings.put("idm.browser-facing-origin", browserFacingOrigin);
-    settings.put("idm.client-id", "client-1");
-    settings.put("idm.client-secret", "client-secret-1");
-    settings.put("idm.service-id", "service-1");
-    settings.put("idm.policy", "b2c_1a_signupsignin");
-    settings.put("idm.redirect-url", "http://localhost:3004/auth/next/callback");
-    settings.put("idm.metadata-cache-ttl", "PT5M");
-    return new Binder(new MapConfigurationPropertySource(settings))
+    return new Binder(
+            new MapConfigurationPropertySource(idmSettingsAsConfiguration(browserFacingOrigin)))
         .bind("idm", IdmProperties.class)
         .get();
   }
 
   @Test
   void binding_shouldLeaveNoBrowserFacingOrigin_whenTheSettingIsEmpty() {
-    assertThat(boundWithBrowserFacingOrigin("").browserFacingOriginIfSet()).isEmpty();
+    assertThat(boundWithBrowserFacingOrigin("").browserFacingOrigin()).isNull();
   }
 
   @Test
   void binding_shouldParseTheBrowserFacingOrigin_whenTheSettingIsAnOrigin() {
-    assertThat(boundWithBrowserFacingOrigin("http://localhost:3200").browserFacingOriginIfSet())
-        .contains(URI.create("http://localhost:3200"));
+    assertThat(boundWithBrowserFacingOrigin("http://localhost:3200").browserFacingOrigin())
+        .isEqualTo(URI.create("http://localhost:3200"));
   }
 
   @ParameterizedTest

@@ -33,10 +33,12 @@ public record AuthorizeRequest(
    */
   public URI urlFor(URI authorizationEndpoint, IdmProperties idmSettings) {
     UriComponentsBuilder url = UriComponentsBuilder.fromUri(authorizationEndpoint);
-    idmSettings
-        .browserFacingOriginIfSet()
-        .ifPresent(
-            origin -> url.scheme(origin.getScheme()).host(origin.getHost()).port(origin.getPort()));
+    URI browserFacingOrigin = idmSettings.browserFacingOrigin();
+    if (browserFacingOrigin != null) {
+      url.scheme(browserFacingOrigin.getScheme())
+          .host(browserFacingOrigin.getHost())
+          .port(browserFacingOrigin.getPort());
+    }
     Map<String, String> query = new LinkedHashMap<>();
     query.put("client_id", idmSettings.clientId());
     query.put("redirect_uri", idmSettings.redirectUrl().toString());

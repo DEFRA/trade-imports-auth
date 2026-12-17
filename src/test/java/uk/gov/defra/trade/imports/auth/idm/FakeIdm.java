@@ -11,6 +11,8 @@ import com.nimbusds.jose.jwk.RSAKey;
 import com.nimbusds.jose.jwk.gen.RSAKeyGenerator;
 import java.net.URI;
 import java.time.Duration;
+import java.util.HashMap;
+import java.util.Map;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.ExpectedCount;
 import org.springframework.test.web.client.MockRestServiceServer;
@@ -21,7 +23,12 @@ final class FakeIdm {
   static final URI DISCOVERY_URL = URI.create("http://idm.test/discovery");
   static final URI KEYS_URL = URI.create("http://idm.test/keys");
   static final IdmDiscovery.Document KEYS_ONLY_DOCUMENT =
-      new IdmDiscovery.Document("i", null, null, KEYS_URL);
+      new IdmDiscovery.Document(null, null, null, KEYS_URL);
+  private static final String CLIENT_ID = "client-1";
+  private static final String CLIENT_SECRET = "client-secret-1";
+  private static final String SERVICE_ID = "service-1";
+  private static final String POLICY = "b2c_1a_signupsignin";
+  private static final URI REDIRECT_URL = URI.create("http://localhost:3004/auth/next/callback");
 
   record Answering(MockRestServiceServer server, RestClient restClient) {}
 
@@ -44,14 +51,35 @@ final class FakeIdm {
   }
 
   static IdmProperties idmSettingsKeepingMetadataFor(Duration metadataCacheTtl) {
+    return idmSettingsWith(null, metadataCacheTtl);
+  }
+
+  static IdmProperties idmSettingsWithBrowserFacingOrigin(URI browserFacingOrigin) {
+    return idmSettingsWith(browserFacingOrigin, Duration.ofMinutes(5));
+  }
+
+  static Map<String, String> idmSettingsAsConfiguration(String browserFacingOrigin) {
+    Map<String, String> settings = new HashMap<>();
+    settings.put("idm.discovery-url", DISCOVERY_URL.toString());
+    settings.put("idm.browser-facing-origin", browserFacingOrigin);
+    settings.put("idm.client-id", CLIENT_ID);
+    settings.put("idm.client-secret", CLIENT_SECRET);
+    settings.put("idm.service-id", SERVICE_ID);
+    settings.put("idm.policy", POLICY);
+    settings.put("idm.redirect-url", REDIRECT_URL.toString());
+    settings.put("idm.metadata-cache-ttl", "PT5M");
+    return settings;
+  }
+
+  private static IdmProperties idmSettingsWith(URI browserFacingOrigin, Duration metadataCacheTtl) {
     return new IdmProperties(
         DISCOVERY_URL,
-        null,
-        "client-1",
-        "client-secret-1",
-        "service-1",
-        "b2c_1a_signupsignin",
-        URI.create("http://localhost:3004/auth/next/callback"),
+        browserFacingOrigin,
+        CLIENT_ID,
+        CLIENT_SECRET,
+        SERVICE_ID,
+        POLICY,
+        REDIRECT_URL,
         metadataCacheTtl);
   }
 

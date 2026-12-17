@@ -2,9 +2,9 @@ package uk.gov.defra.trade.imports.auth.idm;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static uk.gov.defra.trade.imports.auth.SignInTestSupport.queryOf;
+import static uk.gov.defra.trade.imports.auth.idm.FakeIdm.idmSettingsWithBrowserFacingOrigin;
 
 import java.net.URI;
-import java.time.Duration;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
@@ -15,19 +15,6 @@ class AuthorizeRequestTest {
 
   private static IdmProperties idmSettings() {
     return idmSettingsWithBrowserFacingOrigin(null);
-  }
-
-  private static IdmProperties idmSettingsWithBrowserFacingOrigin(
-      URI browserFacingOrigin) {
-    return new IdmProperties(
-        URI.create("http://host.docker.internal:3200/discovery"),
-        browserFacingOrigin,
-        "client-1",
-        "client-secret-1",
-        "service-1",
-        "b2c_1a_signupsignin",
-        URI.create("http://localhost:3004/auth/next/callback"),
-        Duration.ofMinutes(5));
   }
 
   @Test

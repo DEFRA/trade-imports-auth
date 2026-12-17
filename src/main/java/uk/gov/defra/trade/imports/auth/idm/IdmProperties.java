@@ -4,7 +4,6 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import java.net.URI;
 import java.time.Duration;
-import java.util.Optional;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.lang.Nullable;
 import org.springframework.validation.annotation.Validated;
@@ -42,15 +41,6 @@ public record IdmProperties(
     if (browserFacingOrigin != null) {
       requireAnOrigin(browserFacingOrigin);
     }
-  }
-
-  /**
-   * The origin the browser reaches IDM on.
-   *
-   * @return the origin, or empty when the browser reaches IDM on the discovery document's own
-   */
-  public Optional<URI> browserFacingOriginIfSet() {
-    return Optional.ofNullable(browserFacingOrigin);
   }
 
   private static void requireAnOrigin(URI origin) {
