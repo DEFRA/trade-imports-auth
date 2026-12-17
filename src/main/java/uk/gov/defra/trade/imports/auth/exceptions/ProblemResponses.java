@@ -10,17 +10,16 @@ import org.springdoc.core.customizers.OpenApiCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-/** Describes every error answer in the API description as a {@link Problem}. */
 @Configuration
 public class ProblemResponses {
 
   @Bean
-  OpenApiCustomizer describeErrorAnswersAsProblems() {
+  OpenApiCustomizer describeErrorResponsesAsProblems() {
     return openApi -> {
       addProblemSchema(openApi);
       openApi.getPaths().values().stream()
           .flatMap(path -> path.readOperations().stream())
-          .forEach(operation -> describeErrorAnswers(operation.getResponses()));
+          .forEach(operation -> describeErrorResponses(operation.getResponses()));
     };
   }
 
@@ -28,7 +27,7 @@ public class ProblemResponses {
     ModelConverters.getInstance().read(Problem.class).forEach(openApi.getComponents()::addSchemas);
   }
 
-  private static void describeErrorAnswers(ApiResponses responses) {
+  private static void describeErrorResponses(ApiResponses responses) {
     responses.forEach(
         (status, response) -> {
           if (status.startsWith("4") || status.startsWith("5")) {

@@ -18,7 +18,6 @@ import uk.gov.defra.trade.imports.auth.idm.IdmUnusable;
 import uk.gov.defra.trade.imports.auth.session.SessionRefusal;
 import uk.gov.defra.trade.imports.auth.signin.SignInRefusal;
 
-/** Answers each error as an RFC 9457 problem, carrying the request's trace id when it has one. */
 @RestControllerAdvice
 @Slf4j
 public class GlobalExceptionHandler {
@@ -63,7 +62,10 @@ public class GlobalExceptionHandler {
   @ExceptionHandler(IdmUnusable.class)
   public ProblemDetail handleIdmUnusable(IdmUnusable ex) {
     return refusalProblem(
-        HttpStatus.BAD_GATEWAY, "IDM is unavailable", "idm-unavailable", "IDM unavailable");
+        HttpStatus.BAD_GATEWAY,
+        "IDM could not be reached, failed, or answered with something this service cannot use",
+        RefusalCode.IDM_UNAVAILABLE.wireValue(),
+        "IDM unusable");
   }
 
   @ExceptionHandler(HttpMessageNotReadableException.class)

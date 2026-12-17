@@ -1,18 +1,19 @@
 package uk.gov.defra.trade.imports.auth.session;
 
 import org.springframework.http.HttpStatus;
+import uk.gov.defra.trade.imports.auth.exceptions.RefusalCode;
 
 /** A session check this service answers as not live, with its HTTP status and refusal code. */
 public class SessionRefusal extends RuntimeException {
 
   enum Kind {
-    UNKNOWN(HttpStatus.UNAUTHORIZED, "session-unknown"),
-    EXPIRED(HttpStatus.UNAUTHORIZED, "session-expired");
+    UNKNOWN(HttpStatus.UNAUTHORIZED, RefusalCode.SESSION_UNKNOWN),
+    EXPIRED(HttpStatus.UNAUTHORIZED, RefusalCode.SESSION_EXPIRED);
 
     private final HttpStatus status;
-    private final String code;
+    private final RefusalCode code;
 
-    Kind(HttpStatus status, String code) {
+    Kind(HttpStatus status, RefusalCode code) {
       this.status = status;
       this.code = code;
     }
@@ -40,7 +41,7 @@ public class SessionRefusal extends RuntimeException {
    * @return {@code session-unknown} or {@code session-expired}
    */
   public String getCode() {
-    return kind.code;
+    return kind.code.wireValue();
   }
 
   static SessionRefusal unknown() {

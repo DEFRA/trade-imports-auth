@@ -19,9 +19,10 @@ info:
     `codeOrError` for the rule that a completion names exactly one of `code` and
     `error`.
 
-    **IDM unavailable:** when IDM cannot be reached, fails, or serves a discovery
+    **IDM unusable:** when IDM cannot be reached, fails, or serves a discovery
     document or key set this service cannot use, either sign-in call answers 502
-    with `code` `idm-unavailable`.
+    with `code` `idm-unavailable`. The code covers every one of those cases, not
+    only IDM being unreachable.
 
     **Callers:** only INS services. Each call is meant to carry a CDP service token
     in `Authorization`; this version does not check it.
@@ -393,6 +394,11 @@ components:
           type: integer
         detail:
           type: string
+        instance:
+          type: string
+          format: uri-reference
+          description: The path that was called.
+          example: /sign-ins/completions
         code:
           type: string
           description: The refusal, for the caller to act on.

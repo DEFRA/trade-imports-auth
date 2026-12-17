@@ -155,7 +155,7 @@ class CompleteSignInIT extends IntegrationBase {
   }
 
   @Test
-  void complete_shouldAnswerSignInUnknownWithTheTraceId_whenNoRoundTripMatchesTheState()
+  void complete_shouldAnswerSignInUnknownWithTheTraceIdAndThePathCalled_whenNoRoundTripMatchesTheState()
       throws Exception {
     ResultActions result =
         mockMvc.perform(
@@ -163,7 +163,9 @@ class CompleteSignInIT extends IntegrationBase {
                 .header("x-cdp-request-id", "trace-1"));
 
     expectRefusal(result, 404, "sign-in-unknown");
-    result.andExpect(jsonPath("$.traceId").value("trace-1"));
+    result
+        .andExpect(jsonPath("$.traceId").value("trace-1"))
+        .andExpect(jsonPath("$.instance").value("/sign-ins/completions"));
   }
 
   @Test

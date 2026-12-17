@@ -1,21 +1,22 @@
 package uk.gov.defra.trade.imports.auth.signin;
 
 import org.springframework.http.HttpStatus;
+import uk.gov.defra.trade.imports.auth.exceptions.RefusalCode;
 
 /** A sign-in this service refuses to complete, with its HTTP status and refusal code. */
 public class SignInRefusal extends RuntimeException {
 
   enum Kind {
-    UNKNOWN(HttpStatus.NOT_FOUND, "sign-in-unknown", false),
-    REFUSED(HttpStatus.UNPROCESSABLE_ENTITY, "sign-in-refused", false),
-    ACCESS_REFUSED(HttpStatus.UNPROCESSABLE_ENTITY, "access-refused", false),
-    INCONSISTENT(HttpStatus.UNPROCESSABLE_ENTITY, "sign-in-inconsistent", true);
+    UNKNOWN(HttpStatus.NOT_FOUND, RefusalCode.SIGN_IN_UNKNOWN, false),
+    REFUSED(HttpStatus.UNPROCESSABLE_ENTITY, RefusalCode.SIGN_IN_REFUSED, false),
+    ACCESS_REFUSED(HttpStatus.UNPROCESSABLE_ENTITY, RefusalCode.ACCESS_REFUSED, false),
+    INCONSISTENT(HttpStatus.UNPROCESSABLE_ENTITY, RefusalCode.SIGN_IN_INCONSISTENT, true);
 
     private final HttpStatus status;
-    private final String code;
+    private final RefusalCode code;
     private final boolean idmAtFault;
 
-    Kind(HttpStatus status, String code, boolean idmAtFault) {
+    Kind(HttpStatus status, RefusalCode code, boolean idmAtFault) {
       this.status = status;
       this.code = code;
       this.idmAtFault = idmAtFault;
@@ -44,7 +45,7 @@ public class SignInRefusal extends RuntimeException {
    * @return the code, such as {@code sign-in-unknown}
    */
   public String getCode() {
-    return kind.code;
+    return kind.code.wireValue();
   }
 
   boolean isIdmAtFault() {

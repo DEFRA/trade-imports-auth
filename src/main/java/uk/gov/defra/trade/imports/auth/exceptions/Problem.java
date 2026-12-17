@@ -10,6 +10,7 @@ import java.util.Map;
  * @param title a short summary
  * @param status the HTTP status
  * @param detail what went wrong
+ * @param instance the path that was called
  * @param code the refusal, for the caller to act on
  * @param traceId the caller's CDP tracing header value, when it sent one
  * @param errors on a 400, a message for each field or header at fault
@@ -20,16 +21,7 @@ public record Problem(
     @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String title,
     @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int status,
     String detail,
-    @Schema(
-            allowableValues = {
-              "sign-in-unknown",
-              "sign-in-refused",
-              "access-refused",
-              "sign-in-inconsistent",
-              "idm-unavailable",
-              "session-unknown",
-              "session-expired"
-            })
-        String code,
+    @Schema(format = "uri-reference") String instance,
+    RefusalCode code,
     String traceId,
     Map<String, String> errors) {}
