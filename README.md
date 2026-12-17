@@ -97,7 +97,7 @@ To sign someone in, run it in the trade-imports workspace's Docker stack, beside
 the IDM stub, the INS front door and the routing proxy:
 
 ```bash
-tim docker up --branch <your-branch> --profile database --profile infrastructure --profile servicebus --profile stubs --profile backend --profile frontend --profile idm --profile auth
+tim docker up --branch <your-branch> --with idm --with auth
 ```
 
 The workspace's `docker/stack/AGENTS.md`, "Signing in end to end through the
