@@ -1,10 +1,9 @@
 name: E2E Tests
 
-# The service publishes no branch image, so this runs on the pull request
-# itself rather than after a branch image publishes.
 on:
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_run:
+    workflows: ["Publish Branch Image"]
+    types: [completed]
   workflow_dispatch:
     inputs:
       branch:
@@ -13,14 +12,16 @@ on:
         type: string
 
 concurrency:
-  group: e2e-${{ github.head_ref || github.ref_name }}
+  group: e2e-${{ github.event.workflow_run.head_branch || github.ref_name }}
   cancel-in-progress: true
 
 permissions: {}
 
 jobs:
   pending-status:
-    if: github.event_name == 'pull_request' && !github.event.pull_request.draft
+    if: >
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'pull_request'
     runs-on: ubuntu-latest
     permissions:
       checks: write
@@ -34,12 +35,13 @@ jobs:
   e2e:
     if: >
       github.event_name == 'workflow_dispatch' ||
-      !github.event.pull_request.draft
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'pull_request')
     permissions:
       contents: write
     uses: DEFRA/trade-imports-workspace/.github/workflows/e2e-tests.yml@main
     with:
-      branch: ${{ inputs.branch || github.head_ref || github.ref_name }}
+      branch: ${{ inputs.branch || github.event.workflow_run.head_branch || github.ref_name }}
       shard-total: 1
     secrets: inherit
 
@@ -47,8 +49,8 @@ jobs:
     needs: e2e
     if: >
       always() &&
-      github.event_name == 'pull_request' &&
-      !github.event.pull_request.draft
+      github.event_name == 'workflow_run' &&
+      github.event.workflow_run.event == 'pull_request'
     runs-on: ubuntu-latest
     permissions:
       checks: write
