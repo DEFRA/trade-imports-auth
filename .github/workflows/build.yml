@@ -17,11 +17,11 @@ jobs:
         uses: actions/setup-java@v6
         with:
           distribution: corretto
-          java-version: 25
+          java-version-file: .java-version
           cache: maven
 
       - name: Build and test
-        run: mvn -B -e clean verify
+        run: ./mvnw -B -e clean verify
 
       - name: Keep the log lines for the log check
         uses: actions/upload-artifact@v7
