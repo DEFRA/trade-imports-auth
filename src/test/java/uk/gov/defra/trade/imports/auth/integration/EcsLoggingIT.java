@@ -51,7 +51,7 @@ class EcsLoggingIT extends IntegrationBase {
         logJson = objectMapper.readTree(line);
 
         // Find a line that has our MDC fields (request log)
-        if (logJson.has("url.full")) {
+        if (logJson.at("/url/full").isTextual()) {
           break;
         }
       }
@@ -65,14 +65,14 @@ class EcsLoggingIT extends IntegrationBase {
     assertThat(logJson.has("message")).isTrue();
 
     // Verify CDP required fields from MDC
-    assertThat(logJson.has("trace.id")).isTrue();
-    assertThat(logJson.get("trace.id").asText()).isEqualTo("test-trace-123");
+    assertThat(logJson.at("/trace/id").isTextual()).isTrue();
+    assertThat(logJson.at("/trace/id").asText()).isEqualTo("test-trace-123");
 
-    assertThat(logJson.has("http.request.method")).isTrue();
-    assertThat(logJson.get("http.request.method").asText()).isEqualTo("GET");
+    assertThat(logJson.at("/http/request/method").isTextual()).isTrue();
+    assertThat(logJson.at("/http/request/method").asText()).isEqualTo("GET");
 
-    assertThat(logJson.has("url.full")).isTrue();
-    assertThat(logJson.get("url.full").asText()).contains("/actuator/info");
+    assertThat(logJson.at("/url/full").isTextual()).isTrue();
+    assertThat(logJson.at("/url/full").asText()).contains("/actuator/info");
 
     // Verify service metadata
     assertThat(logJson.has("service.name")).isTrue();
@@ -111,9 +111,9 @@ class EcsLoggingIT extends IntegrationBase {
       if (line.trim().startsWith("{")) {
         JsonNode logJson = objectMapper.readTree(line);
 
-        if (logJson.has("url.full")) {
+        if (logJson.at("/url/full").isTextual()) {
           // trace.id should not be present when header is missing
-          assertThat(logJson.has("trace.id")).isFalse();
+          assertThat(logJson.at("/trace/id").isTextual()).isFalse();
           break;
         }
       }

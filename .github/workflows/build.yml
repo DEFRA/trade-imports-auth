@@ -1,0 +1,54 @@
+name: Build and test
+
+on:
+  workflow_call:
+
+jobs:
+  build:
+    name: Build and test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v7
+
+      - name: Set up Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: corretto
+          java-version: 25
+          cache: maven
+
+      - name: Build and test
+        run: mvn -B -e clean verify
+
+      - name: Keep the log lines for the log check
+        uses: actions/upload-artifact@v7
+        with:
+          name: ecs-logs
+          path: target/ecs-logs
+
+  log-check:
+    name: Log check
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v7
+
+      - name: Fetch the log lines
+        uses: actions/download-artifact@v8
+        with:
+          name: ecs-logs
+          path: target/ecs-logs
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .github/scripts/.nvmrc
+
+      - name: Check every log line is kept whole by CDP
+        run: npm --prefix .github/scripts run check
