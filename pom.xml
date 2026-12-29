@@ -24,6 +24,8 @@
     <maven.compiler.target>25</maven.compiler.target>
     <testcontainers.version>2.0.5</testcontainers.version>
     <mockserver.version>7.6.0</mockserver.version>
+    <lombok.version>1.18.48</lombok.version>
+    <bouncycastle.version>1.87</bouncycastle.version>
     <maven-dependency-plugin.version>3.9.0</maven-dependency-plugin.version>
     <maven.test.skip>false</maven.test.skip>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
@@ -37,6 +39,21 @@
         <version>${testcontainers.version}</version>
         <type>pom</type>
         <scope>import</scope>
+      </dependency>
+      <dependency>
+        <groupId>org.bouncycastle</groupId>
+        <artifactId>bcprov-jdk18on</artifactId>
+        <version>${bouncycastle.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.bouncycastle</groupId>
+        <artifactId>bcpkix-jdk18on</artifactId>
+        <version>${bouncycastle.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.bouncycastle</groupId>
+        <artifactId>bcutil-jdk18on</artifactId>
+        <version>${bouncycastle.version}</version>
       </dependency>
     </dependencies>
   </dependencyManagement>
@@ -66,7 +83,6 @@
     <dependency>
       <groupId>org.projectlombok</groupId>
       <artifactId>lombok</artifactId>
-      <version>1.18.48</version>
       <scope>provided</scope>
       <optional>true</optional>
     </dependency>
@@ -142,6 +158,42 @@
       <plugin>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-maven-plugin</artifactId>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-enforcer-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>dependency-convergence</id>
+            <goals>
+              <goal>enforce</goal>
+            </goals>
+            <configuration>
+              <rules>
+                <dependencyConvergence>
+                  <includes>
+                    <include>org.apache.httpcomponents.client5:*</include>
+                    <include>org.apache.httpcomponents.core5:*</include>
+                    <include>software.amazon.awssdk:*</include>
+                    <include>org.springframework.cloud:*</include>
+                    <include>com.fasterxml.jackson.core:*</include>
+                    <include>com.fasterxml.jackson.datatype:*</include>
+                    <include>com.fasterxml.jackson.module:*</include>
+                    <include>com.fasterxml.jackson.dataformat:*</include>
+                    <include>org.bouncycastle:*</include>
+                  </includes>
+                </dependencyConvergence>
+                <bannedDependencies>
+                  <excludes>
+                    <!-- GHSA-9pwp-9qqc-pr26 and GHSA-qp49-qgx5-5m26 are fixed in 1.87 -->
+                    <exclude>org.bouncycastle:bcprov-jdk18on:(,1.87)</exclude>
+                    <exclude>org.bouncycastle:bcprov-jdk15on</exclude>
+                  </excludes>
+                </bannedDependencies>
+              </rules>
+            </configuration>
+          </execution>
+        </executions>
       </plugin>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
@@ -297,7 +349,7 @@
             <path>
               <groupId>org.projectlombok</groupId>
               <artifactId>lombok</artifactId>
-              <version>1.18.48</version>
+              <version>${lombok.version}</version>
             </path>
           </annotationProcessorPaths>
           <compilerArgs>
