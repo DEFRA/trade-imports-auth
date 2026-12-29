@@ -2,7 +2,6 @@ package uk.gov.defra.trade.imports.auth.integration;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-import static org.testcontainers.utility.DockerImageName.parse;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -20,7 +19,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.testcontainers.lifecycle.Startables;
 import org.testcontainers.mockserver.MockServerContainer;
 import org.testcontainers.mongodb.MongoDBContainer;
-import org.testcontainers.utility.DockerImageName;
+import uk.gov.defra.trade.imports.auth.testsupport.ContainerImages;
 
 @Slf4j
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -34,12 +33,11 @@ abstract class IntegrationBase {
 
   private MockServerClient mockServerClient;
 
-  static final MockServerContainer MOCK_SERVER_CONTAINER = new MockServerContainer(
-      parse("mockserver/mockserver").withTag(
-          "mockserver-" + MockServerClient.class.getPackage().getImplementationVersion()));
+  static final MockServerContainer MOCK_SERVER_CONTAINER =
+      new MockServerContainer(ContainerImages.mockServerOfClientRelease());
 
-  static MongoDBContainer MONGO_CONTAINER = new MongoDBContainer(
-      DockerImageName.parse("mongo:7.0")).withExposedPorts(27017);
+  static MongoDBContainer MONGO_CONTAINER =
+      new MongoDBContainer(ContainerImages.named("mongo")).withExposedPorts(27017);
 
   static {
     Startables.deepStart(
