@@ -26,8 +26,6 @@ import java.io.IOException;
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class RequestTracingFilter implements Filter {
 
-    
-
     @Value("${cdp.tracing.header-name}")
     private String header;
     
