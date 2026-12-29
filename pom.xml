@@ -281,6 +281,7 @@
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-surefire-plugin</artifactId>
         <configuration>
+          <argLine>@{argLine} -javaagent:${org.mockito:mockito-core:jar}</argLine>
           <systemPropertyVariables>
             <ecs.log.name>unit</ecs.log.name>
           </systemPropertyVariables>
@@ -299,6 +300,7 @@
         </executions>
         <configuration>
           <skipTests>${skipTests}</skipTests>
+          <argLine>@{argLine} -javaagent:${org.mockito:mockito-core:jar}</argLine>
           <systemPropertyVariables>
             <ecs.log.name>integration</ecs.log.name>
           </systemPropertyVariables>
@@ -317,7 +319,7 @@
           </execution>
           <execution>
             <id>report</id>
-            <phase>test</phase>
+            <phase>verify</phase>
             <goals>
               <goal>report</goal>
             </goals>
