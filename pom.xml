@@ -271,6 +271,7 @@
               <ignoredNonTestScopedDependencies>
                 <ignoredNonTestScopedDependency>com.fasterxml.jackson.core:*</ignoredNonTestScopedDependency>
                 <ignoredNonTestScopedDependency>org.yaml:snakeyaml</ignoredNonTestScopedDependency>
+                <ignoredNonTestScopedDependency>org.mongodb:bson</ignoredNonTestScopedDependency>
               </ignoredNonTestScopedDependencies>
             </configuration>
           </execution>

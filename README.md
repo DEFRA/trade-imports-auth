@@ -92,6 +92,13 @@ These tests do not use mocking of any sort and read and write from the container
 ./mvnw clean verify
 ```
 
+`DefaultProfileIT` starts the service the way CDP does: no Spring profile, only
+the variables CDP sets (its `cdp-app-config` values and stand-ins for its
+secrets), and a MongoDB that refuses any connection without TLS. Its certificate
+is made by `keytool` when the test runs and handed over as
+`TRUSTSTORE_CDP_ROOT_CA`, so the test fails if the service stops trusting the
+CDP root certificate for MongoDB, or needs a setting CDP does not give it.
+
 ### Running
 
 To sign someone in, run it in the trade-imports workspace's Docker stack, beside
