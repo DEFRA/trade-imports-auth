@@ -23,6 +23,7 @@
     <testcontainers.version>2.0.5</testcontainers.version>
     <mockserver.version>7.6.0</mockserver.version>
     <lombok.version>1.18.48</lombok.version>
+    <tomcat.version>10.1.63</tomcat.version>
     <bouncycastle.version>1.87</bouncycastle.version>
     <maven-dependency-plugin.version>3.9.0</maven-dependency-plugin.version>
     <maven.test.skip>false</maven.test.skip>
@@ -31,6 +32,11 @@
 
   <dependencyManagement>
     <dependencies>
+      <dependency>
+        <groupId>org.apache.tomcat.embed</groupId>
+        <artifactId>tomcat-embed-core</artifactId>
+        <version>${tomcat.version}</version>
+      </dependency>
       <dependency>
         <groupId>org.testcontainers</groupId>
         <artifactId>testcontainers-bom</artifactId>

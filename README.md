@@ -178,6 +178,15 @@ The build fails on:
   Dependabot moves its tag, and read through `ContainerImages.named`. The
   MockServer image takes its tag from `mockserver-client-java`'s release.
 
+`tomcat.version` is Spring Boot's own property, set to a newer patch on the
+Tomcat 10.1 line Boot 3.5 runs, because Boot's releases lag the fixes for
+advisories against Tomcat. Dependabot moves a property only when a dependency
+in this pom names it, so `dependencyManagement` declares `tomcat-embed-core`
+with `tomcat.version`; Boot's management of the other Tomcat artifacts reads
+the same property. The workspace's `tomcat` dependency set keeps it on 10.1,
+since Tomcat 11 needs Spring Boot 4. Netty arrives only in tests, through
+MockServer, so it has no override. Moving to Spring Boot 4 removes this one.
+
 The `Build and test` workflow runs on every pull request and before every
 publish. Its `Log check` job runs each ECS log line the tests write to
 `target/ecs-logs` through CDP's log pipeline, and fails when CDP would drop a
