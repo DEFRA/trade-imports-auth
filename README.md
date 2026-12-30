@@ -176,10 +176,7 @@ Enforcer execution requires Maven 3.9.0 or later and a JDK no older than
 
 The build fails on:
 
-- a dependency the code uses but does not declare, or declares but does not
-  use (`dependency:analyze-only`)
-- a split httpcomponents, AWS SDK, Spring Cloud, Jackson or BouncyCastle family,
-  or a bcprov older than 1.87 (Enforcer `dependency-convergence`)
+- a split Jackson or BouncyCastle family (Enforcer `dependency-convergence`)
 - a container image named in Java (Checkstyle). Each image the tests start is
   named once, in `src/test/resources/containers/<name>.Dockerfile`, where
   Dependabot moves its tag, and read through `ContainerImages.named`. The
@@ -197,8 +194,9 @@ MockServer, so it has no override. Moving to Spring Boot 4 removes this one.
 The `Build and test` workflow runs on every pull request and before every
 publish. Its `Log check` job runs each ECS log line the tests write to
 `target/ecs-logs` through CDP's log pipeline, and fails when CDP would drop a
-field or reject a line. `IdmThroughCdpProxyIT` reaches the IDM stub over HTTPS
-through a Squid proxy, the way CDP reaches IDM through `HTTP_PROXY`.
+field or reject a line. `IdmThroughCdpProxyIT` points IDM discovery at an
+unreachable HTTPS host and checks Squid logged the `CONNECT` to it, the way CDP
+reaches IDM through `HTTP_PROXY`.
 
 Publish submits the resolved Maven tree to GitHub's dependency graph, so
 Dependabot alerts cover transitive dependencies.

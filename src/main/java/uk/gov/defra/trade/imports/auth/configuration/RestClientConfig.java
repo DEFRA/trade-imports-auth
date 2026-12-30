@@ -2,6 +2,7 @@ package uk.gov.defra.trade.imports.auth.configuration;
 
 import java.net.http.HttpClient;
 import java.time.Duration;
+import javax.net.ssl.SSLContext;
 import org.springframework.boot.web.client.RestTemplateBuilder;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -12,8 +13,9 @@ import org.springframework.web.client.RestTemplate;
 import uk.gov.defra.trade.imports.auth.interceptor.TraceIdPropagationInterceptor;
 
 /**
- * Builds the outbound HTTP clients on one JDK {@link HttpClient} that goes through the outbound
- * proxy, with a 10-second connect timeout, a 30-second read timeout and trace propagation.
+ * Builds the outbound HTTP clients on one JDK {@link HttpClient} that trusts the CDP certificates,
+ * goes through the outbound proxy, and has a 10-second connect timeout, a 30-second read timeout
+ * and trace propagation.
  */
 @Configuration
 public class RestClientConfig {
@@ -22,8 +24,11 @@ public class RestClientConfig {
   private final TraceIdPropagationInterceptor traceIdInterceptor;
 
   public RestClientConfig(
-      TraceIdPropagationInterceptor traceIdInterceptor, ProxyConfig proxyConfig) {
+      TraceIdPropagationInterceptor traceIdInterceptor,
+      SSLContext customSslContext,
+      ProxyConfig proxyConfig) {
     HttpClient httpClient = HttpClient.newBuilder()
+        .sslContext(customSslContext)
         .proxy(proxyConfig.proxySelector())
         .connectTimeout(Duration.ofSeconds(10))
         .build();
