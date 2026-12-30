@@ -184,10 +184,8 @@ publish. Its `Log check` job runs each ECS log line the tests write to
 field or reject a line. `IdmThroughCdpProxyIT` reaches the IDM stub over HTTPS
 through a Squid proxy, the way CDP reaches IDM through `HTTP_PROXY`.
 
-Each pull request runs GitHub dependency review, which fails on a critical
-advisory in a dependency the pull request adds or moves. `Critical Advisories`
-fails on any open critical Dependabot alert on `main`. Publish submits the
-resolved Maven tree, so GitHub alerts on transitive dependencies too.
+Publish submits the resolved Maven tree to GitHub's dependency graph, so
+Dependabot alerts cover transitive dependencies.
 
 ### SonarCloud
 
