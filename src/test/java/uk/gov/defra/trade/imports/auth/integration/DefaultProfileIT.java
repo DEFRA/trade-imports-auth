@@ -8,8 +8,11 @@ import org.bson.Document;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.context.ApplicationContext;
 import org.springframework.core.env.Environment;
 import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.http.HttpStatus;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.containers.GenericContainer;
@@ -67,6 +70,12 @@ class DefaultProfileIT {
   @Autowired
   private MongoTemplate mongoTemplate;
 
+  @Autowired
+  private ApplicationContext applicationContext;
+
+  @Autowired
+  private TestRestTemplate restTemplate;
+
   @Test
   void startsWithNoProfileActive() {
     assertThat(environment.getActiveProfiles()).isEmpty();
@@ -77,5 +86,24 @@ class DefaultProfileIT {
     Document reply = mongoTemplate.executeCommand(new Document("ping", 1));
 
     assertThat(reply.get("ok", Number.class).intValue()).isEqualTo(1);
+  }
+
+  @Test
+  void usesTheConfiguredDatabaseWhenOnlyTheMongoUriIsSet() {
+    assertThat(mongoTemplate.getDb().getName()).isEqualTo("trade-imports-auth");
+  }
+
+  @Test
+  void registersNoMongoHealthCheck() {
+    assertThat(applicationContext.containsBean("mongoHealthContributor")).isFalse();
+    assertThat(applicationContext.containsBean("mongoHealthIndicator")).isFalse();
+  }
+
+  @Test
+  void answersNotFoundForTheApiDocsAndSwaggerUi() {
+    assertThat(restTemplate.getForEntity("/v3/api-docs", String.class).getStatusCode())
+        .isEqualTo(HttpStatus.NOT_FOUND);
+    assertThat(restTemplate.getForEntity("/swagger-ui/index.html", String.class).getStatusCode())
+        .isEqualTo(HttpStatus.NOT_FOUND);
   }
 }

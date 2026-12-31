@@ -132,6 +132,21 @@ class CompleteSignInIT extends IntegrationBase {
   }
 
   @Test
+  void complete_shouldCallIdmsDiscoveryKeysAndTokenEndpointsWithoutAnAcceptEncodingHeader()
+      throws Exception {
+    Begun begun = beginSignIn();
+    idm.answerCode(CODE, IdmStub.lukeAtRebelsWithNonce(begun.roundTrip().nonce()).build());
+
+    completeWithCode(begun).andExpect(status().isCreated());
+
+    assertThat(List.of(IdmStub.DISCOVERY_PATH, IdmStub.KEYS_PATH, IdmStub.TOKEN_PATH))
+        .allSatisfy(path -> assertThat(usingStub().retrieveRecordedRequests(request().withPath(path)))
+            .as(path)
+            .isNotEmpty()
+            .allSatisfy(call -> assertThat(call.containsHeader("Accept-Encoding")).isFalse()));
+  }
+
+  @Test
   void complete_shouldExchangeTheCodeWithTheClientSecretAndTheSignInsCodeVerifier() throws Exception {
     Begun begun = beginSignIn();
     idm.answerCode(CODE, IdmStub.lukeAtRebelsWithNonce(begun.roundTrip().nonce()).build());
