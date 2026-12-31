@@ -12,8 +12,8 @@ import uk.gov.defra.trade.imports.auth.interceptor.TraceIdPropagationInterceptor
 
 /**
  * Builds the outbound RestClient on one JDK {@link HttpClient} that trusts the CDP certificates,
- * goes through the outbound proxy, and has a 10-second connect timeout, a 30-second read timeout
- * and trace propagation.
+ * goes through the outbound proxy, asks for no compressed answers, and has a 10-second connect
+ * timeout, a 30-second read timeout and trace propagation.
  */
 @Configuration
 public class RestClientConfig {
@@ -32,6 +32,7 @@ public class RestClientConfig {
         .build();
     JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(httpClient);
     factory.setReadTimeout(Duration.ofSeconds(30));
+    factory.enableCompression(false);
     this.requestFactory = factory;
     this.traceIdInterceptor = traceIdInterceptor;
   }

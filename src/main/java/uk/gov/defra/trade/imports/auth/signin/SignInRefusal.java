@@ -8,9 +8,9 @@ public class SignInRefusal extends RuntimeException {
 
   enum Kind {
     UNKNOWN(HttpStatus.NOT_FOUND, RefusalCode.SIGN_IN_UNKNOWN, false),
-    REFUSED(HttpStatus.UNPROCESSABLE_ENTITY, RefusalCode.SIGN_IN_REFUSED, false),
-    ACCESS_REFUSED(HttpStatus.UNPROCESSABLE_ENTITY, RefusalCode.ACCESS_REFUSED, false),
-    INCONSISTENT(HttpStatus.UNPROCESSABLE_ENTITY, RefusalCode.SIGN_IN_INCONSISTENT, true);
+    REFUSED(HttpStatus.UNPROCESSABLE_CONTENT, RefusalCode.SIGN_IN_REFUSED, false),
+    ACCESS_REFUSED(HttpStatus.UNPROCESSABLE_CONTENT, RefusalCode.ACCESS_REFUSED, false),
+    INCONSISTENT(HttpStatus.UNPROCESSABLE_CONTENT, RefusalCode.SIGN_IN_INCONSISTENT, true);
 
     private final HttpStatus status;
     private final RefusalCode code;
