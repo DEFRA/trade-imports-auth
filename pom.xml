@@ -21,7 +21,7 @@
   <properties>
     <java.version>25</java.version>
     <testcontainers.version>2.0.5</testcontainers.version>
-    <mockserver.version>7.6.0</mockserver.version>
+    <mockserver.version>9.4.1</mockserver.version>
     <lombok.version>1.18.48</lombok.version>
     <tomcat.version>10.1.63</tomcat.version>
     <bouncycastle.version>1.87</bouncycastle.version>
