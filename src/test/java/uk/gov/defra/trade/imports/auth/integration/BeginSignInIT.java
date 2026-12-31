@@ -103,6 +103,20 @@ class BeginSignInIT extends IntegrationBase {
   }
 
   @Test
+  void begin_shouldBeginWithoutShowingThePickerAgain_whenTheBodyLeavesOutForceReselection()
+      throws Exception {
+
+    JsonNode begun =
+        beginSignIn("{\"returnPath\":\"/\",\"relationshipId\":\"relationship-1\"}");
+
+    Map<String, String> query = queryOf(URI.create(begun.get("authorizeUrl").asText()));
+    assertThat(query)
+        .containsEntry("relationshipId", "relationship-1")
+        .doesNotContainKey("forceReselection");
+    assertThat(roundTrips.existsById(query.get("state"))).isTrue();
+  }
+
+  @Test
   void begin_shouldGiveEachSignInItsOwnStateAndBindingValue() throws Exception {
 
     JsonNode first = beginSignIn("{\"returnPath\":\"/\"}");
