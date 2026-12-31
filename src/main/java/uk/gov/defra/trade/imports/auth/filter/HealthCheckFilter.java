@@ -3,6 +3,7 @@ package uk.gov.defra.trade.imports.auth.filter;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.filter.Filter;
 import ch.qos.logback.core.spi.FilterReply;
+import uk.gov.defra.trade.imports.auth.logging.LogFields;
 
 /**
  * Logback filter that excludes health check endpoint requests from logs to reduce noise.
@@ -16,7 +17,7 @@ public class HealthCheckFilter extends Filter<ILoggingEvent> {
             return FilterReply.NEUTRAL;
         }
 
-        String url = event.getMDCPropertyMap().get("url.full");
+        String url = event.getMDCPropertyMap().get(LogFields.URL_FULL);
         if (url != null && url.contains("/health")) {
             return FilterReply.DENY;
         }

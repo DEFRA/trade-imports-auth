@@ -1,17 +1,22 @@
-FROM amazoncorretto:25-alpine AS build
+# Base image for every stage. Keep its major in step with .java-version and
+# <java.version> in pom.xml. Dependabot moves the tag here, the only image line
+# it reads in this file.
+FROM amazoncorretto:25.0.5-alpine3.24 AS corretto
+
+FROM corretto AS build
 
 WORKDIR /build
 
-RUN apk add --no-cache maven
-
-COPY pom.xml .
-RUN mvn dependency:go-offline -B
+COPY mvnw pom.xml ./
+COPY .mvn ./.mvn
+RUN ./mvnw dependency:go-offline -B
 
 COPY src ./src
+COPY config ./config
 # The integration tests need Docker for Testcontainers, which a Docker build cannot reach.
-RUN mvn clean package -DskipTests -B
+RUN ./mvnw clean package -DskipTests -B
 
-FROM amazoncorretto:25-alpine AS development
+FROM corretto AS development
 
 WORKDIR /app
 
@@ -28,7 +33,7 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
 
 ENTRYPOINT ["java", "-jar", "app.jar"]
 
-FROM amazoncorretto:25-alpine AS production
+FROM corretto AS production
 
 WORKDIR /app
 

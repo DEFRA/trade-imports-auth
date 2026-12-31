@@ -16,6 +16,7 @@ Built from the CDP Java Spring Boot backend template.
 * [Running](#running)
 * [API](#api)
 * [Docker image](#docker-image)
+* [Build](#build)
 * [SonarCloud](#sonarcloud)
 * [Dependabot](#dependabot)
 
@@ -80,16 +81,23 @@ You can use the CDP Terminal to access the environments' MongoDB.
 Run the tests with:
 
 ```bash
-mvn test
+./mvnw test
 ```
 
-There are also application level ests run by running a full Spring Boot application backed
+There are also application level tests run by running a full Spring Boot application backed
 by [Testcontainers](https://testcontainers.com/).
 These tests do not use mocking of any sort and read and write from the containerized database.
 
 ```bash
-mvn clean verify
+./mvnw clean verify
 ```
+
+`DefaultProfileIT` starts the service the way CDP does: no Spring profile, only
+the variables CDP sets (its `cdp-app-config` values and stand-ins for its
+secrets), and a MongoDB that refuses any connection without TLS. Its certificate
+is made by `keytool` when the test runs and handed over as
+`TRUSTSTORE_CDP_ROOT_CA`, so the test fails if the service stops trusting the
+CDP root certificate for MongoDB, or needs a setting CDP does not give it.
 
 ### Running
 
@@ -109,7 +117,7 @@ To run it on its own against the stack's MongoDB and IDM stub (`tim docker up
 ```bash
 IDM_CLIENT_SECRET=stack-auth-client-secret \
 SESSION_SEALING_KEY=c3RhY2stb25seS1zZXNzaW9uLXNlYWxpbmcta2V5MzI= \
-mvn spring-boot:run -Dspring-boot.run.profiles=local
+./mvnw spring-boot:run -Dspring-boot.run.profiles=local
 ```
 
 These are the stack's local-only values. The service does not start without
@@ -155,15 +163,56 @@ its `ENTRYPOINT` takes no arguments, and it carries `curl`, because ECS checks
 the service's health with `curl -f http://localhost:8092/health` through a
 shell. The image's own `HEALTHCHECK` is for running it outside ECS.
 
+### Build
+
+The Maven wrapper (`./mvnw`, Maven 3.10.3, checked against its SHA-256) runs
+every build: CI, the Dockerfile and your own machine. `.java-version` names the
+Java major CI and local tools use. The Dockerfile names the base image once, by
+its full tag, in the `corretto` stage every other stage starts from, so
+Dependabot can move it. `JavaVersionPinsTest` fails when `.java-version`,
+`<java.version>` and the base image name different majors, and the `build-tools`
+Enforcer execution requires Maven 3.9.0 or later and a JDK no older than
+`<java.version>`.
+
+The build fails on:
+
+- a split Jackson or BouncyCastle family (Enforcer `dependency-convergence`)
+- a container image named in Java (Checkstyle). Each image the tests start is
+  named once, in `src/test/resources/containers/<name>.Dockerfile`, where
+  Dependabot moves its tag, and read through `ContainerImages.named`. The
+  MockServer image takes its tag from `mockserver-client-java`'s release.
+
+`tomcat.version` is Spring Boot's own property, set to a newer patch on the
+Tomcat 10.1 line Boot 3.5 runs, because Boot's releases lag the fixes for
+advisories against Tomcat. Dependabot moves a property only when a dependency
+in this pom names it, so `dependencyManagement` declares `tomcat-embed-core`
+with `tomcat.version`; Boot's management of the other Tomcat artifacts reads
+the same property. The workspace's `tomcat` dependency set keeps it on 10.1,
+since Tomcat 11 needs Spring Boot 4. Netty arrives only in tests, through
+MockServer, so it has no override. Moving to Spring Boot 4 removes this one.
+
+The `Build and test` workflow runs on every pull request and before every
+publish. Its `Log check` job runs each ECS log line the tests write to
+`target/ecs-logs` through CDP's log pipeline, and fails when CDP would drop a
+field or reject a line. `IdmThroughCdpProxyIT` points IDM discovery at an
+unreachable HTTPS host and checks Squid logged the `CONNECT` to it, the way CDP
+reaches IDM through `HTTP_PROXY`.
+
+Publish submits the resolved Maven tree to GitHub's dependency graph, so
+Dependabot alerts cover transitive dependencies.
+
 ### SonarCloud
 
-Example SonarCloud configuration are available in the GitHub Action workflows.
+This repo has no SonarCloud project yet, so no workflow runs a Sonar scan. Once
+the project exists, add the Sonar analysis to the `Build and test` workflow, as
+the other Java services run it.
 
 ### Dependabot
 
-We have added an example dependabot configuration file to the repository. You can enable it by
-renaming
-the [.github/example.dependabot.yml](.github/dependabot.yml) to `.github/dependabot.yml`
+`tim deps dependabot trade-imports-auth --write`, in the trade-imports
+workspace, generates [.github/dependabot.yml](.github/dependabot.yml). Change
+the workspace's `config/dependency-sets.json` and regenerate it rather than
+editing it by hand.
 
 ### About the licence
 
