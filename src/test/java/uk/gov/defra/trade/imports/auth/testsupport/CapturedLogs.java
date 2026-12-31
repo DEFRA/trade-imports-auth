@@ -4,17 +4,15 @@ import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.LoggerContext;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.util.List;
 import org.slf4j.LoggerFactory;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 import uk.gov.defra.trade.imports.auth.logging.EcsEventEncoder;
 
 public final class CapturedLogs {
 
-  private static final ObjectMapper JSON = new ObjectMapper();
+  private static final JsonMapper JSON = JsonMapper.builder().build();
 
   private CapturedLogs() {}
 
@@ -56,10 +54,6 @@ public final class CapturedLogs {
   }
 
   public static JsonNode encodedBy(EcsEventEncoder encoder, ILoggingEvent event) {
-    try {
-      return JSON.readTree(encoder.encode(event));
-    } catch (IOException e) {
-      throw new UncheckedIOException(e);
-    }
+    return JSON.readTree(encoder.encode(event));
   }
 }

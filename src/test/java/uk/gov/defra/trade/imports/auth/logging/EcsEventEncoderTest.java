@@ -15,9 +15,6 @@ import lombok.extern.slf4j.Slf4j;
 import uk.gov.defra.trade.imports.auth.testsupport.CapturedLogs.ThrowingRunnable;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.status.Status;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import java.io.IOException;
 import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -26,11 +23,13 @@ import java.util.Set;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.slf4j.MDC;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 @Slf4j
 class EcsEventEncoderTest {
 
-    private static final ObjectMapper JSON = new ObjectMapper();
+  private static final JsonMapper JSON = JsonMapper.builder().build();
 
   private final EcsEventEncoder encoder = startedEcsEncoder();
 
@@ -55,9 +54,9 @@ class EcsEventEncoderTest {
 
     JsonNode eventObject = line.path("event");
     assertThat(eventObject.isObject()).isTrue();
-    assertThat(eventObject.path("category").asText()).isEqualTo("external-call");
-    assertThat(eventObject.path("action").asText()).isEqualTo("mongodb/find");
-    assertThat(eventObject.path("outcome").asText()).isEqualTo("success");
+    assertThat(eventObject.path("category").asString()).isEqualTo("external-call");
+    assertThat(eventObject.path("action").asString()).isEqualTo("mongodb/find");
+    assertThat(eventObject.path("outcome").asString()).isEqualTo("success");
     assertThat(eventObject.path("duration").isIntegralNumber()).isTrue();
     assertThat(eventObject.path("duration").asLong()).isEqualTo(2_882_625L);
   }
@@ -74,10 +73,10 @@ class EcsEventEncoderTest {
 
     JsonNode line = encode(event);
 
-    assertThat(line.path("error.type").asText()).isEqualTo("java.lang.IllegalStateException");
-    assertThat(line.path("error.message").asText()).isEqualTo("mongo unavailable");
+    assertThat(line.path("error.type").asString()).isEqualTo("java.lang.IllegalStateException");
+    assertThat(line.path("error.message").asString()).isEqualTo("mongo unavailable");
     assertThat(line.has("error.stack_trace")).isTrue();
-    assertThat(line.path("event").path("outcome").asText()).isEqualTo("failure");
+    assertThat(line.path("event").path("outcome").asString()).isEqualTo("failure");
   }
 
   @Test
@@ -93,10 +92,10 @@ class EcsEventEncoderTest {
 
     JsonNode line = encode(event);
 
-    assertThat(line.path("error.type").asText()).isEqualTo("java.lang.IllegalStateException");
-    assertThat(line.path("error.message").asText()).isEqualTo("mongo unavailable");
+    assertThat(line.path("error.type").asString()).isEqualTo("java.lang.IllegalStateException");
+    assertThat(line.path("error.message").asString()).isEqualTo("mongo unavailable");
     assertThat(line.has("event.outcome")).isFalse();
-    assertThat(line.path("event").path("outcome").asText()).isEqualTo("failure");
+    assertThat(line.path("event").path("outcome").asString()).isEqualTo("failure");
   }
 
   @Test
@@ -116,15 +115,15 @@ class EcsEventEncoderTest {
 
     JsonNode line = encode(event);
 
-    assertThat(line.path("trace").path("id").asText()).isEqualTo("trace-from-the-caller");
-    assertThat(line.path("tenant").path("id").asText()).isEqualTo("5900001");
-    assertThat(line.path("tenant").path("message").asText()).isEqualTo("version 3");
-    assertThat(line.path("user").path("id").asText()).isEqualTo("user-1");
-    assertThat(line.path("url").path("path").asText()).isEqualTo("/notifications");
-    assertThat(line.path("http").path("request").path("method").asText()).isEqualTo("GET");
+    assertThat(line.path("trace").path("id").asString()).isEqualTo("trace-from-the-caller");
+    assertThat(line.path("tenant").path("id").asString()).isEqualTo("5900001");
+    assertThat(line.path("tenant").path("message").asString()).isEqualTo("version 3");
+    assertThat(line.path("user").path("id").asString()).isEqualTo("user-1");
+    assertThat(line.path("url").path("path").asString()).isEqualTo("/notifications");
+    assertThat(line.path("http").path("request").path("method").asString()).isEqualTo("GET");
     assertThat(line.path("http").path("response").path("status_code").isIntegralNumber()).isTrue();
     assertThat(line.path("http").path("response").path("status_code").asInt()).isEqualTo(200);
-    assertThat(line.fieldNames()).toIterable().noneMatch(name -> name.startsWith("http."));
+    assertThat(line.propertyNames()).noneMatch(name -> name.startsWith("http."));
     assertThat(line.has(TRACE_ID)).isFalse();
     assertThat(line.has(TENANT_ID)).isFalse();
   }
@@ -141,8 +140,8 @@ class EcsEventEncoderTest {
 
     JsonNode line = encode(event);
 
-    assertThat(line.path("server").path("address").asText()).isEqualTo("proxy.example:3128");
-    assertThat(line.path("url").path("full").asText()).isEqualTo("http://external.example/api");
+    assertThat(line.path("server").path("address").asString()).isEqualTo("proxy.example:3128");
+    assertThat(line.path("url").path("full").asString()).isEqualTo("http://external.example/api");
     assertThat(line.has(LogFields.SERVER_ADDRESS)).isFalse();
   }
 
@@ -150,8 +149,8 @@ class EcsEventEncoderTest {
   void encode_shouldWriteTheLoggerAndThreadNestedAndNotFlat() {
     JsonNode line = encode(logged(() -> log.info("Started")));
 
-    assertThat(line.path("log").path("logger").asText()).isEqualTo(EcsEventEncoderTest.class.getName());
-    assertThat(line.path("process").path("thread").path("name").asText()).isNotBlank();
+    assertThat(line.path("log").path("logger").asString()).isEqualTo(EcsEventEncoderTest.class.getName());
+    assertThat(line.path("process").path("thread").path("name").asString()).isNotBlank();
     assertThat(line.has("log.logger")).isFalse();
     assertThat(line.has("process.thread.name")).isFalse();
   }
@@ -160,7 +159,7 @@ class EcsEventEncoderTest {
   void encode_shouldWriteTheLogLevelFlat() {
     JsonNode line = encode(logged(() -> log.info("Started")));
 
-    assertThat(line.path("log.level").asText()).isEqualTo("INFO");
+    assertThat(line.path("log.level").asString()).isEqualTo("INFO");
   }
 
   @Test
@@ -170,7 +169,7 @@ class EcsEventEncoderTest {
 
     JsonNode line = encode(event);
 
-    assertThat(line.path("error").path("code").asText()).isEqualTo("E1");
+    assertThat(line.path("error").path("code").asString()).isEqualTo("E1");
     assertThat(line.has("error.code")).isFalse();
   }
 
@@ -210,7 +209,7 @@ class EcsEventEncoderTest {
     String text = new String(encoder.encode(event), StandardCharsets.UTF_8);
 
     assertThat(text.split("\"error.message\"", -1)).hasSize(2);
-    assertThat(encode(event).path("error.message").asText()).isEqualTo("from the throwable");
+    assertThat(encode(event).path("error.message").asString()).isEqualTo("from the throwable");
   }
 
   @Test
@@ -227,7 +226,7 @@ class EcsEventEncoderTest {
 
     assertThat(text.split("\"error.type\"", -1)).hasSize(2);
     assertThat(text).doesNotContain("from the pair");
-    assertThat(encode(event).path("error.type").asText())
+    assertThat(encode(event).path("error.type").asString())
         .isEqualTo("java.lang.IllegalStateException");
     assertWarned("Field error.type is not written: the line's throwable writes the error fields");
   }
@@ -244,7 +243,7 @@ class EcsEventEncoderTest {
 
     JsonNode line = encode(event);
 
-    assertThat(line.path("event").path("action").asText()).isEqualTo("first");
+    assertThat(line.path("event").path("action").asString()).isEqualTo("first");
     assertThat(line.toString()).doesNotContain("second");
     assertWarned("Field event.action is not written: the line already holds it");
   }
@@ -261,7 +260,7 @@ class EcsEventEncoderTest {
 
     JsonNode line = encode(event);
 
-    assertThat(line.path("http").path("request").asText()).isEqualTo("GET /notifications");
+    assertThat(line.path("http").path("request").asString()).isEqualTo("GET /notifications");
     assertThat(line.toString()).doesNotContain("\"method\"");
     assertWarned("Field http.request.method is not written: request holds a value");
   }
@@ -278,7 +277,7 @@ class EcsEventEncoderTest {
 
     JsonNode line = encode(event);
 
-    assertThat(line.path("http").path("request").path("method").asText()).isEqualTo("GET");
+    assertThat(line.path("http").path("request").path("method").asString()).isEqualTo("GET");
     assertThat(line.path("http").path("request").isObject()).isTrue();
     assertWarned("Field http.request is not written: it holds an object");
   }
@@ -289,7 +288,7 @@ class EcsEventEncoderTest {
 
     JsonNode line = encode(logged(() -> log.info("Started")));
 
-    assertThat(line.path("service.version").asText()).isEqualTo("1.2.3");
+    assertThat(line.path("service.version").asString()).isEqualTo("1.2.3");
   }
 
   @Test
@@ -299,7 +298,7 @@ class EcsEventEncoderTest {
 
     JsonNode line = encode(event);
 
-    assertThat(line.path("event").path("action").asText()).isEqualTo("say \"hi\" \\ there");
+    assertThat(line.path("event").path("action").asString()).isEqualTo("say \"hi\" \\ there");
   }
 
   @Test
@@ -324,8 +323,8 @@ class EcsEventEncoderTest {
 
     JsonNode line = encode(event);
 
-    assertThat(line.path("event").path("duration").asText()).isEqualTo("NaN");
-    assertThat(line.path("event").path("risk_score").asText()).isEqualTo("Infinity");
+    assertThat(line.path("event").path("duration").asString()).isEqualTo("NaN");
+    assertThat(line.path("event").path("risk_score").asString()).isEqualTo("Infinity");
   }
 
   @Test
@@ -335,9 +334,9 @@ class EcsEventEncoderTest {
 
     JsonNode line = encode(event);
 
-    assertThat(line.path("event").path("dataset").asText())
+    assertThat(line.path("event").path("dataset").asString())
         .isEqualTo("trade-imports-auth");
-    assertThat(line.fieldNames()).toIterable().noneMatch(name -> name.startsWith("event."));
+    assertThat(line.propertyNames()).noneMatch(name -> name.startsWith("event."));
   }
 
   @Test
@@ -351,7 +350,7 @@ class EcsEventEncoderTest {
 
     JsonNode line = encode(event);
 
-    assertThat(line.path("event").path("dataset").asText())
+    assertThat(line.path("event").path("dataset").asString())
         .isEqualTo("trade-imports-auth");
     assertThat(line.toString()).doesNotContain("from-the-caller");
     assertWarned("Field event.dataset is not written: it is reserved");
@@ -359,8 +358,7 @@ class EcsEventEncoderTest {
 
   @Test
   void
-      encode_shouldWriteTheOriginalClassAsTheOnlyErrorTypeAndNoneOfItsMessage_whenTheThrowableStandsInForAnother()
-          throws IOException {
+      encode_shouldWriteTheOriginalClassAsTheOnlyErrorTypeAndNoneOfItsMessage_whenTheThrowableStandsInForAnother() {
     var original =
         new IllegalStateException("marker-4711", new IllegalArgumentException("marker-4711"));
     ILoggingEvent event =
@@ -375,10 +373,10 @@ class EcsEventEncoderTest {
 
     assertThat(text).doesNotContain("marker-4711");
     assertThat(text.split("\"error.type\"", -1)).hasSize(2);
-    assertThat(line.path("error.type").asText()).isEqualTo("java.lang.IllegalStateException");
-    assertThat(line.path("error.message").asText())
+    assertThat(line.path("error.type").asString()).isEqualTo("java.lang.IllegalStateException");
+    assertThat(line.path("error.message").asString())
         .isEqualTo("Exception whose message can quote its input: java.lang.IllegalStateException");
-    assertThat(line.path("error.stack_trace").asText())
+    assertThat(line.path("error.stack_trace").asString())
         .startsWith(
             "java.lang.IllegalStateException: Exception whose message can quote its input: "
                 + "java.lang.IllegalStateException"
@@ -397,7 +395,7 @@ class EcsEventEncoderTest {
       JsonNode line = encode(logged(() -> log.atInfo().addKeyValue(key, value).log("Logged")));
       JsonNode written =
           flatKeys.contains(key) ? line.path(key) : line.at("/" + key.replace('.', '/'));
-      assertThat(written.asText()).as(key).isEqualTo(value);
+      assertThat(written.asString()).as(key).isEqualTo(value);
     }
   }
 

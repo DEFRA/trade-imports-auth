@@ -5,8 +5,6 @@ import static org.mockserver.model.HttpResponse.response;
 import static org.mockserver.model.Parameter.param;
 import static org.mockserver.model.ParameterBody.params;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nimbusds.jose.JOSEException;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.JWSHeader;
@@ -26,6 +24,7 @@ import org.mockserver.client.MockServerClient;
 import org.mockserver.matchers.TimeToLive;
 import org.mockserver.matchers.Times;
 import org.mockserver.model.HttpRequest;
+import tools.jackson.databind.json.JsonMapper;
 
 final class IdmStub {
 
@@ -67,11 +66,7 @@ final class IdmStub {
   }
 
   private static String json(Map<String, String> document) {
-    try {
-      return new ObjectMapper().writeValueAsString(document);
-    } catch (JsonProcessingException e) {
-      throw new IllegalStateException(e);
-    }
+    return JsonMapper.builder().build().writeValueAsString(document);
   }
 
   void serveDiscoveryAndKeys() {
