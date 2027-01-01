@@ -55,7 +55,7 @@ class IdmThroughCdpProxyIT {
         () -> "https://" + UNREACHABLE_IDM_HOST + IdmStub.DISCOVERY_PATH);
     registry.add("idm.client-id", () -> IdmStub.CLIENT_ID);
     registry.add("idm.client-secret", () -> IdmStub.CLIENT_SECRET);
-    registry.add("spring.data.mongodb.uri", IntegrationBase.MONGO_CONTAINER::getReplicaSetUrl);
+    registry.add("spring.mongodb.uri", IntegrationBase.MONGO_CONTAINER::getReplicaSetUrl);
     registry.add("HTTP_PROXY",
         () -> "http://%s:%d".formatted(SQUID.getHost(), SQUID.getMappedPort(SQUID_PORT)));
   }

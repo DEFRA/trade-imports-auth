@@ -7,7 +7,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static uk.gov.defra.trade.imports.auth.Sha256.base64Url;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -20,6 +19,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import tools.jackson.databind.JsonNode;
 import uk.gov.defra.trade.imports.auth.session.Session;
 import uk.gov.defra.trade.imports.auth.session.SessionRepository;
 import uk.gov.defra.trade.imports.auth.session.SessionSealer;
@@ -105,12 +105,12 @@ class SessionCheckIT extends IntegrationBase {
             .getContentAsString();
 
     JsonNode checked = objectMapper.readTree(answer);
-    Instant answeredLastSeenAt = Instant.parse(checked.get("lastSeenAt").asText());
-    assertThat(checked.get("displayName").asText()).isEqualTo("Luke Skywalker");
-    assertThat(checked.get("organisationId").asText()).isEqualTo("org-rebels");
-    assertThat(checked.get("organisationName").asText()).isEqualTo("Rebels");
+    Instant answeredLastSeenAt = Instant.parse(checked.get("lastSeenAt").asString());
+    assertThat(checked.get("displayName").asString()).isEqualTo("Luke Skywalker");
+    assertThat(checked.get("organisationId").asString()).isEqualTo("org-rebels");
+    assertThat(checked.get("organisationName").asString()).isEqualTo("Rebels");
     assertThat(checked.get("roles")).hasSize(1);
-    assertThat(checked.get("roles").get(0).asText()).isEqualTo("Notifier");
+    assertThat(checked.get("roles").get(0).asString()).isEqualTo("Notifier");
     assertThat(answeredLastSeenAt).isAfterOrEqualTo(checkedFrom).isEqualTo(storedLastSeenAt());
   }
 

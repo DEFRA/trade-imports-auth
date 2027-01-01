@@ -4,14 +4,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.JsonNode;
 
 /**
  * Integration test for ECS (Elastic Common Schema) structured logging. Verifies that logs are in
@@ -21,7 +20,6 @@ class EcsLoggingIT extends IntegrationBase {
 
   private final ByteArrayOutputStream outputStreamCaptor = new ByteArrayOutputStream();
   private final PrintStream originalOut = System.out;
-  private final ObjectMapper objectMapper = new ObjectMapper();
 
   @BeforeEach
   void setUp() {
@@ -51,7 +49,7 @@ class EcsLoggingIT extends IntegrationBase {
         logJson = objectMapper.readTree(line);
 
         // Find a line that has our MDC fields (request log)
-        if (logJson.at("/url/full").isTextual()) {
+        if (logJson.at("/url/full").isString()) {
           break;
         }
       }
@@ -65,14 +63,14 @@ class EcsLoggingIT extends IntegrationBase {
     assertThat(logJson.has("message")).isTrue();
 
     // Verify CDP required fields from MDC
-    assertThat(logJson.at("/trace/id").isTextual()).isTrue();
-    assertThat(logJson.at("/trace/id").asText()).isEqualTo("test-trace-123");
+    assertThat(logJson.at("/trace/id").isString()).isTrue();
+    assertThat(logJson.at("/trace/id").asString()).isEqualTo("test-trace-123");
 
-    assertThat(logJson.at("/http/request/method").isTextual()).isTrue();
-    assertThat(logJson.at("/http/request/method").asText()).isEqualTo("GET");
+    assertThat(logJson.at("/http/request/method").isString()).isTrue();
+    assertThat(logJson.at("/http/request/method").asString()).isEqualTo("GET");
 
-    assertThat(logJson.at("/url/full").isTextual()).isTrue();
-    assertThat(logJson.at("/url/full").asText()).contains("/actuator/info");
+    assertThat(logJson.at("/url/full").isString()).isTrue();
+    assertThat(logJson.at("/url/full").asString()).contains("/actuator/info");
 
     // Verify service metadata
     assertThat(logJson.has("service.name")).isTrue();
@@ -111,9 +109,9 @@ class EcsLoggingIT extends IntegrationBase {
       if (line.trim().startsWith("{")) {
         JsonNode logJson = objectMapper.readTree(line);
 
-        if (logJson.at("/url/full").isTextual()) {
+        if (logJson.at("/url/full").isString()) {
           // trace.id should not be present when header is missing
-          assertThat(logJson.at("/trace/id").isTextual()).isFalse();
+          assertThat(logJson.at("/trace/id").isString()).isFalse();
           break;
         }
       }
